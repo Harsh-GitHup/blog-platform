@@ -1,15 +1,21 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
+import { CalendarClock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { updatePost, createPost } from "@/lib/actions/post.actions"
+import {
+    formatDate,
+    parseFuturePublishTimestamp,
+    toDateTimeLocalValue,
+} from "@/lib/utils"
 import toast from "react-hot-toast"
 import { UploadDropzone } from "@/lib/uploadthing"
 import Image from "next/image"
@@ -24,12 +30,45 @@ const postSchema = z.object({
 })
 
 type PostFormValues = z.infer<typeof postSchema>
+type PostSubmitAction = "PUBLISHED" | "DRAFT" | "SCHEDULED"
 
-export function PostForm({ userId, username, initialData }: { userId: string, username: string, initialData?: any }) {
+interface PostFormInitialData {
+    id: string
+    title: string
+    slug: string
+    excerpt?: string | null
+    content: string
+    image?: string | null
+    status?: "DRAFT" | "SCHEDULED" | "PUBLISHED"
+    scheduledPublishAt?: Date | string | null
+}
+
+export function PostForm({
+    userId,
+    username,
+    initialData,
+}: {
+    userId: string
+    username: string
+    initialData?: PostFormInitialData
+}) {
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
-    const [submitAction, setSubmitAction] = useState<"PUBLISHED" | "DRAFT">("PUBLISHED")
+    const [submitAction, setSubmitAction] = useState<PostSubmitAction>(
+        initialData?.status === "SCHEDULED" ? "SCHEDULED" : "PUBLISHED"
+    )
+    const submitActionRef = useRef<PostSubmitAction>(
+        initialData?.status === "SCHEDULED" ? "SCHEDULED" : "PUBLISHED"
+    )
+    const [scheduledAt, setScheduledAt] = useState<string>(() =>
+        toDateTimeLocalValue(initialData?.scheduledPublishAt)
+    )
     const [showCancelModal, setShowCancelModal] = useState(false)
+
+    function selectSubmitAction(action: PostSubmitAction) {
+        submitActionRef.current = action
+        setSubmitAction(action)
+    }
 
     const form = useForm<PostFormValues>({
         resolver: zodResolver(postSchema),
@@ -54,22 +93,46 @@ export function PostForm({ userId, username, initialData }: { userId: string, us
     }
 
     async function onSubmit(data: PostFormValues) {
+        const activeAction = submitActionRef.current
+        let scheduledPublishAtPayload: string | null = null
+        if (activeAction === "SCHEDULED") {
+            const parsed = parseFuturePublishTimestamp(scheduledAt)
+            if (!parsed.valid) {
+                toast.error(parsed.error)
+                return
+            }
+            scheduledPublishAtPayload = parsed.date.toISOString()
+        }
+
         setIsLoading(true)
         try {
-            let res;
+            let res
             if (initialData) {
-                res = await updatePost(initialData.id, { ...data, status: submitAction });
+                res = await updatePost(initialData.id, {
+                    ...data,
+                    status: activeAction,
+                    scheduledPublishAt: scheduledPublishAtPayload,
+                })
             } else {
                 res = await createPost({
                     ...data,
                     authorId: userId,
                     tagIds: [],
-                    status: submitAction,
-                });
+                    status: activeAction,
+                    scheduledPublishAt: scheduledPublishAtPayload,
+                })
             }
-            
+
             if (res.success) {
-                toast.success(initialData ? "Post updated successfully!" : "Post created successfully!")
+                const successMessage =
+                    activeAction === "SCHEDULED"
+                        ? "Post scheduled successfully!"
+                        : activeAction === "DRAFT"
+                          ? "Draft saved successfully!"
+                          : initialData
+                            ? "Post updated successfully!"
+                            : "Post published successfully!"
+                toast.success(successMessage)
                 router.push(`/${username}/posts`)
                 router.refresh()
             } else {
@@ -172,10 +235,39 @@ export function PostForm({ userId, username, initialData }: { userId: string, us
                             )}
                         </div>
                     </div>
+
+                    <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label htmlFor="scheduledPublishAt" className="flex items-center gap-1.5">
+                                <CalendarClock className="w-4 h-4 text-sky-500" />
+                                Schedule Publish
+                            </Label>
+                            {scheduledAt && (
+                                <button
+                                    type="button"
+                                    onClick={() => setScheduledAt("")}
+                                    className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+                                >
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                        <Input
+                            id="scheduledPublishAt"
+                            type="datetime-local"
+                            value={scheduledAt}
+                            onChange={(e) => setScheduledAt(e.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            {initialData?.status === "SCHEDULED" && initialData.scheduledPublishAt
+                                ? `Currently scheduled for ${formatDate(initialData.scheduledPublishAt)}.`
+                                : "Optional future date/time. Scheduled posts stay hidden until published."}
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-6 pb-10 border-t border-border/50">
+            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pt-6 pb-10 border-t border-border/50">
                 <Button 
                     type="button" 
                     variant="ghost" 
@@ -191,19 +283,33 @@ export function PostForm({ userId, username, initialData }: { userId: string, us
                     variant="outline" 
                     size="lg" 
                     disabled={isLoading} 
-                    onClick={() => setSubmitAction("DRAFT")}
+                    onClick={() => selectSubmitAction("DRAFT")}
                     className="w-full sm:w-auto"
                 >
                     {isLoading && submitAction === "DRAFT" ? "Saving..." : "Save as Draft"}
                 </Button>
                 <Button 
                     type="submit" 
+                    variant="secondary" 
                     size="lg" 
-                    disabled={isLoading} 
-                    onClick={() => setSubmitAction("PUBLISHED")}
+                    disabled={isLoading || !scheduledAt} 
+                    onClick={() => selectSubmitAction("SCHEDULED")}
                     className="w-full sm:w-auto"
                 >
-                    {isLoading && submitAction === "PUBLISHED" ? (initialData ? "Publishing..." : "Publishing...") : (initialData ? "Publish Changes" : "Publish Post")}
+                    {isLoading && submitAction === "SCHEDULED"
+                        ? "Scheduling..."
+                        : initialData?.status === "SCHEDULED"
+                          ? "Update Schedule"
+                          : "Schedule Post"}
+                </Button>
+                <Button 
+                    type="submit" 
+                    size="lg" 
+                    disabled={isLoading} 
+                    onClick={() => selectSubmitAction("PUBLISHED")}
+                    className="w-full sm:w-auto"
+                >
+                    {isLoading && submitAction === "PUBLISHED" ? "Publishing..." : (initialData ? "Publish Changes" : "Publish Post")}
                 </Button>
             </div>
 
@@ -238,7 +344,7 @@ export function PostForm({ userId, username, initialData }: { userId: string, us
                                 variant="default"
                                 onClick={() => {
                                     setShowCancelModal(false);
-                                    setSubmitAction("DRAFT");
+                                    selectSubmitAction("DRAFT");
                                     form.handleSubmit(onSubmit)();
                                 }}
                                 className="flex-1"

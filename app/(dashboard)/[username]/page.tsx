@@ -8,6 +8,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/utils"
 import SavedPostsList, { SavedBookmarkItem } from "@/components/admin/SavedPostsList"
+import { PostStatusBadge } from "@/components/admin/PostStatusBadge"
 
 export const metadata = {
     title: "Dashboard",
@@ -33,6 +34,7 @@ export default async function AdminDashboard({
     // Fetch user-specific statistics
     let totalPosts = 0
     let publishedPosts = 0
+    let scheduledPosts = 0
     let totalLikes = 0
     let totalComments = 0
     let totalViews = 0
@@ -124,6 +126,7 @@ export default async function AdminDashboard({
 
             totalPosts = postsCount.reduce((acc, curr) => acc + curr._count, 0)
             publishedPosts = postsCount.find(p => p.status === 'PUBLISHED')?._count || 0
+            scheduledPosts = postsCount.find(p => p.status === 'SCHEDULED')?._count || 0
             totalLikes = likesCount
             totalComments = commentsCount
             totalViews = viewsAgg._sum.views || 0
@@ -135,7 +138,14 @@ export default async function AdminDashboard({
     }
 
     const statCards = [
-        { title: "Total Posts", value: totalPosts, subtext: `${publishedPosts} published`, icon: FileText, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-900/20" },
+        {
+            title: "Total Posts",
+            value: totalPosts,
+            subtext: `${publishedPosts} published${scheduledPosts > 0 ? ` · ${scheduledPosts} scheduled` : ""}`,
+            icon: FileText,
+            color: "text-blue-500",
+            bg: "bg-blue-50 dark:bg-blue-900/20",
+        },
         { title: "Total Likes", value: totalLikes, subtext: "On your posts", icon: Users, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-900/20" },
         { title: "Total Views", value: totalViews, subtext: "Across all posts", icon: Eye, color: "text-violet-500", bg: "bg-violet-50 dark:bg-violet-900/20" },
         { title: "Comments", value: totalComments, subtext: "User interactions", icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-900/20" },
@@ -256,14 +266,10 @@ export default async function AdminDashboard({
                                             {post.author?.name || "Unknown"}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                                                ${post.status === "PUBLISHED" 
-                                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400" 
-                                                    : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400"
-                                                }`}
-                                            >
-                                                {post.status}
-                                            </span>
+                                            <PostStatusBadge
+                                                status={post.status}
+                                                scheduledPublishAt={post.scheduledPublishAt}
+                                            />
                                         </td>
                                         <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">
                                             {formatDate(post.createdAt)}

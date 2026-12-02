@@ -6,9 +6,15 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 
 import { revalidatePath } from "next/cache"
+import { findPubliclyVisiblePost, hasErrorCode } from "./post-visibility"
 
 export async function likePost(postId: string, sessionId: string) {
     try {
+        const post = await findPubliclyVisiblePost(postId)
+        if (!post) {
+            return { success: false, error: "Post not found or unavailable" }
+        }
+
         const session = await getServerSession(authOptions)
         const userId = session?.user?.id
 
@@ -30,6 +36,9 @@ export async function likePost(postId: string, sessionId: string) {
         revalidatePath('/blog/[slug]', 'page')
         return { success: true, action: "like" }
     } catch (error) {
+        if (hasErrorCode(error, "P2023")) {
+            return { success: false, error: "Post not found or unavailable" }
+        }
         console.error("Error toggling like:", error)
         return { success: false, error: "Failed to toggle like" }
     }
@@ -39,6 +48,11 @@ export async function addComment(postId: string, content: string, sessionId: str
     try {
         if (!content || content.trim().length === 0) {
             return { success: false, error: "Comment cannot be empty" }
+        }
+
+        const post = await findPubliclyVisiblePost(postId)
+        if (!post) {
+            return { success: false, error: "Post not found or unavailable" }
         }
 
         const session = await getServerSession(authOptions)
@@ -63,6 +77,9 @@ export async function addComment(postId: string, content: string, sessionId: str
         revalidatePath('/blog/[slug]', 'page')
         return { success: true, comment }
     } catch (error) {
+        if (hasErrorCode(error, "P2023")) {
+            return { success: false, error: "Post not found or unavailable" }
+        }
         console.error("Error adding comment:", error)
         return { success: false, error: "Failed to add comment" }
     }
@@ -70,6 +87,11 @@ export async function addComment(postId: string, content: string, sessionId: str
 
 export async function likeComment(commentId: string, postId: string, sessionId: string) {
     try {
+        const post = await findPubliclyVisiblePost(postId)
+        if (!post) {
+            return { success: false, error: "Post not found or unavailable" }
+        }
+
         const session = await getServerSession(authOptions)
         const userId = session?.user?.id
 
@@ -91,18 +113,12 @@ export async function likeComment(commentId: string, postId: string, sessionId: 
         revalidatePath('/blog/[slug]', 'page')
         return { success: true, action: "like" }
     } catch (error) {
+        if (hasErrorCode(error, "P2023")) {
+            return { success: false, error: "Post not found or unavailable" }
+        }
         console.error("Error toggling comment like:", error)
         return { success: false, error: "Failed to toggle comment like" }
     }
-}
-
-function hasErrorCode(error: unknown, expected: string): boolean {
-    return (
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        error.code === expected
-    )
 }
 
 export async function toggleBookmark(postId: string): Promise<
@@ -120,12 +136,9 @@ export async function toggleBookmark(postId: string): Promise<
             return { success: false, error: "Post not found or unavailable" }
         }
 
-        const post = await db.post.findUnique({
-            where: { id: trimmedPostId },
-            select: { id: true, slug: true, status: true },
-        })
+        const post = await findPubliclyVisiblePost(trimmedPostId)
 
-        if (!post || post.status !== "PUBLISHED") {
+        if (!post) {
             return { success: false, error: "Post not found or unavailable" }
         }
 

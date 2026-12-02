@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Plus, ArrowLeft, Eye, Pencil, ChevronsUpDown } from "lucide-react"
 import { formatDate } from "@/lib/utils"
 import { DeletePostButton } from "@/components/admin/DeletePostButton"
+import { PostStatusBadge } from "@/components/admin/PostStatusBadge"
 
 export const metadata = {
     title: "Manage Posts",
@@ -106,14 +107,10 @@ export default async function AdminPostsPage({
                                             {post.author?.name || "Unknown"}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                                                ${post.status === "PUBLISHED" 
-                                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400" 
-                                                    : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400"
-                                                }`}
-                                            >
-                                                {post.status}
-                                            </span>
+                                            <PostStatusBadge
+                                                status={post.status}
+                                                scheduledPublishAt={post.scheduledPublishAt}
+                                            />
                                         </td>
                                         <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">
                                             {formatDate(post.createdAt)}

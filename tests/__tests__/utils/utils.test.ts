@@ -1,4 +1,11 @@
-import { cn, formatDate, formatShortDate, calculateReadingTime } from "../../../lib/utils";
+import {
+    cn,
+    formatDate,
+    formatShortDate,
+    calculateReadingTime,
+    parseFuturePublishTimestamp,
+    toDateTimeLocalValue,
+} from "../../../lib/utils";
 
 describe("Utils", () => {
     describe("cn", () => {
@@ -53,6 +60,34 @@ describe("Utils", () => {
             // Generate 201 words, should take 2 minutes (ceiling of 201 / 200)
             const text = Array(201).fill("word").join(" ");
             expect(calculateReadingTime(text)).toBe(2);
+        });
+    });
+
+    describe("parseFuturePublishTimestamp", () => {
+        it("accepts future dates and rejects past or invalid timestamps", () => {
+            const now = new Date("2026-12-03T10:00:00Z");
+            const validRes = parseFuturePublishTimestamp("2026-12-03T11:00:00Z", now);
+            expect(validRes.valid).toBe(true);
+
+            const pastRes = parseFuturePublishTimestamp("2026-12-03T09:00:00Z", now);
+            expect(pastRes).toEqual({
+                valid: false,
+                error: "Scheduled publish time must be in the future",
+            });
+
+            const invalidRes = parseFuturePublishTimestamp("not-a-date", now);
+            expect(invalidRes).toEqual({
+                valid: false,
+                error: "Invalid scheduled publish timestamp",
+            });
+        });
+    });
+
+    describe("toDateTimeLocalValue", () => {
+        it("formats local date components without UTC offset distortion", () => {
+            const localDate = new Date(2026, 11, 15, 14, 5);
+            expect(toDateTimeLocalValue(localDate)).toBe("2026-12-15T14:05");
+            expect(toDateTimeLocalValue(null)).toBe("");
         });
     });
 });

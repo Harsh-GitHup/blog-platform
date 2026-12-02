@@ -14,6 +14,7 @@ enum Role {
 
 enum PostStatus {
   DRAFT
+  SCHEDULED
   PUBLISHED
 }
 
@@ -63,8 +64,9 @@ model Post {
   content       String
   image         String?
   excerpt       String?
-  status        PostStatus @default(DRAFT)
-  publishedAt   DateTime?
+  status             PostStatus @default(DRAFT)
+  publishedAt        DateTime?
+  scheduledPublishAt DateTime?
   readingTime   Int?
   authorId      String    @db.ObjectId
   categoryId    String?   @db.ObjectId
@@ -82,6 +84,7 @@ model Post {
   updatedAt     DateTime  @updatedAt
 
   @@index([publishedAt(sort: Desc), status])
+  @@index([status, scheduledPublishAt])
   @@index([categoryId, publishedAt(sort: Desc)])
 }
 

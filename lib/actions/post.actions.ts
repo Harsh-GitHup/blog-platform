@@ -1,7 +1,9 @@
 // lib/actions/post.actions.ts
 "use server"
 
+import { PostStatus, Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
+import { parseFuturePublishTimestamp } from "@/lib/utils"
 import { revalidatePath } from "next/cache"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
@@ -10,12 +12,66 @@ export type CreatePostInput = {
     title: string
     slug: string
     content: string
-    image?: string;
+    image?: string
     excerpt?: string
     authorId: string
     categoryId?: string
     tagIds: string[]
-    status?: "PUBLISHED" | "DRAFT"
+    status?: PostStatus
+    scheduledPublishAt?: Date | string | null
+}
+
+function resolvePublishFields(
+    nextStatus: PostStatus,
+    scheduledPublishAt: Date | string | null | undefined,
+    existingPublishedAt: Date | null = null
+):
+    | {
+          ok: true
+          data: {
+              status: PostStatus
+              publishedAt: Date | null
+              scheduledPublishAt: Date | null
+          }
+      }
+    | { ok: false; error: string } {
+    if (nextStatus === PostStatus.SCHEDULED) {
+        if (!scheduledPublishAt) {
+            return { ok: false, error: "Scheduled publish time is required" }
+        }
+        const parsed = parseFuturePublishTimestamp(scheduledPublishAt)
+        if (!parsed.valid) {
+            return { ok: false, error: parsed.error }
+        }
+        return {
+            ok: true,
+            data: {
+                status: PostStatus.SCHEDULED,
+                publishedAt: null,
+                scheduledPublishAt: parsed.date,
+            },
+        }
+    }
+
+    if (nextStatus === PostStatus.PUBLISHED) {
+        return {
+            ok: true,
+            data: {
+                status: PostStatus.PUBLISHED,
+                publishedAt: existingPublishedAt ?? new Date(),
+                scheduledPublishAt: null,
+            },
+        }
+    }
+
+    return {
+        ok: true,
+        data: {
+            status: PostStatus.DRAFT,
+            publishedAt: null,
+            scheduledPublishAt: null,
+        },
+    }
 }
 
 export async function createPost(data: CreatePostInput) {
@@ -25,8 +81,12 @@ export async function createPost(data: CreatePostInput) {
             return { success: false, error: "Unauthorized" }
         }
 
-        const postStatus = data.status || "DRAFT"
-        
+        const requestedStatus = data.status ?? PostStatus.DRAFT
+        const resolved = resolvePublishFields(requestedStatus, data.scheduledPublishAt)
+        if (!resolved.ok) {
+            return { success: false, error: resolved.error }
+        }
+
         const post = await db.post.create({
             data: {
                 title: data.title,
@@ -37,13 +97,16 @@ export async function createPost(data: CreatePostInput) {
                 authorId: data.authorId,
                 categoryId: data.categoryId,
                 tagIds: data.tagIds,
-                status: postStatus,
-                publishedAt: postStatus === "PUBLISHED" ? new Date() : null,
+                status: resolved.data.status,
+                publishedAt: resolved.data.publishedAt,
+                scheduledPublishAt: resolved.data.scheduledPublishAt,
             },
         })
 
         revalidatePath("/")
         revalidatePath("/blog")
+        revalidatePath(`/${session.user.username || "admin"}`)
+        revalidatePath(`/${session.user.username || "admin"}/posts`)
 
         return { success: true, post }
     } catch (error) {
@@ -64,9 +127,38 @@ export async function updatePost(id: string, data: Partial<CreatePostInput>) {
             return { success: false, error: "Unauthorized or post not found" }
         }
 
-        const updateData: any = { ...data }
-        if (data.status === "PUBLISHED" && !existingPost.publishedAt) {
-            updateData.publishedAt = new Date()
+        const updateData: Prisma.PostUncheckedUpdateInput = {
+            ...(data.title !== undefined ? { title: data.title } : {}),
+            ...(data.slug !== undefined ? { slug: data.slug } : {}),
+            ...(data.content !== undefined ? { content: data.content } : {}),
+            ...(data.image !== undefined ? { image: data.image } : {}),
+            ...(data.excerpt !== undefined ? { excerpt: data.excerpt } : {}),
+            ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
+            ...(data.tagIds !== undefined ? { tagIds: data.tagIds } : {}),
+        }
+
+        if (data.status !== undefined) {
+            const resolved = resolvePublishFields(
+                data.status,
+                data.scheduledPublishAt,
+                existingPost.publishedAt
+            )
+            if (!resolved.ok) {
+                return { success: false, error: resolved.error }
+            }
+            updateData.status = resolved.data.status
+            updateData.publishedAt = resolved.data.publishedAt
+            updateData.scheduledPublishAt = resolved.data.scheduledPublishAt
+        } else if (data.scheduledPublishAt !== undefined && existingPost.status === PostStatus.SCHEDULED) {
+            const resolved = resolvePublishFields(
+                PostStatus.SCHEDULED,
+                data.scheduledPublishAt,
+                existingPost.publishedAt
+            )
+            if (!resolved.ok) {
+                return { success: false, error: resolved.error }
+            }
+            updateData.scheduledPublishAt = resolved.data.scheduledPublishAt
         }
 
         const post = await db.post.update({
@@ -76,7 +168,8 @@ export async function updatePost(id: string, data: Partial<CreatePostInput>) {
         revalidatePath("/")
         revalidatePath("/blog")
         revalidatePath(`/blog/${post.slug}`)
-        revalidatePath(`/${session.user.username || 'admin'}/posts`)
+        revalidatePath(`/${session.user.username || "admin"}`)
+        revalidatePath(`/${session.user.username || "admin"}/posts`)
         return { success: true, post }
     } catch (error) {
         console.error("Failed to update post:", error)
@@ -86,7 +179,7 @@ export async function updatePost(id: string, data: Partial<CreatePostInput>) {
 
 export async function getPublishedPosts(query?: string, categoryName?: string) {
     try {
-        const whereClause: any = { status: "PUBLISHED" }
+        const whereClause: Prisma.PostWhereInput = { status: PostStatus.PUBLISHED }
         
         if (query) {
             whereClause.OR = [

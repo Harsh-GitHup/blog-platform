@@ -7,7 +7,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     
     let posts: { slug: string, updatedAt: Date }[] = [];
     try {
-        posts = await db.post.findMany({ select: { slug: true, updatedAt: true } })
+        posts = await db.post.findMany({
+            where: { status: 'PUBLISHED' },
+            select: { slug: true, updatedAt: true },
+        })
     } catch (error) {
         console.error("Sitemap generation error: failed to fetch posts")
     }
