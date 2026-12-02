@@ -3,18 +3,27 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { FileText, Users, Eye, MessageSquare, Plus, Settings } from "lucide-react"
+import { FileText, Users, Eye, MessageSquare, Plus, Settings, Bookmark } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/utils"
+import SavedPostsList, { SavedBookmarkItem } from "@/components/admin/SavedPostsList"
 
 export const metadata = {
     title: "Dashboard",
 }
 
-export default async function AdminDashboard({ params }: { params: Promise<{ username: string }> }) {
+export default async function AdminDashboard({
+    params,
+    searchParams,
+}: {
+    params: Promise<{ username: string }>
+    searchParams: Promise<{ tab?: string }>
+}) {
     const session = await getServerSession(authOptions)
     const { username } = await params
+    const resolvedSearchParams = await searchParams
+    const activeTab = resolvedSearchParams.tab === "saved" ? "saved" : "overview"
 
     // Check if user is logged in
     if (!session) {
@@ -28,9 +37,11 @@ export default async function AdminDashboard({ params }: { params: Promise<{ use
     let totalComments = 0
     let totalViews = 0
     let recentPosts: any[] = []
+    let savedCount = 0
+    let savedBookmarks: SavedBookmarkItem[] = []
 
     try {
-        const [postsCount, likesCount, commentsCount, viewsAgg, latest] = await Promise.all([
+        const [postsCount, likesCount, commentsCount, viewsAgg, latest, bookmarksCount, rawBookmarks] = await Promise.all([
             db.post.groupBy({
                 by: ['status'],
                 where: { authorId: session.user.id },
@@ -51,7 +62,39 @@ export default async function AdminDashboard({ params }: { params: Promise<{ use
                 take: 5,
                 orderBy: { createdAt: 'desc' },
                 include: { author: true }
-            })
+            }),
+            db.bookmark.count({
+                where: {
+                    userId: session.user.id,
+                    post: { status: 'PUBLISHED' },
+                }
+            }),
+            activeTab === "saved"
+                ? db.bookmark.findMany({
+                      where: {
+                          userId: session.user.id,
+                          post: { status: 'PUBLISHED' },
+                      },
+                      orderBy: { createdAt: 'desc' },
+                      include: {
+                          post: {
+                              select: {
+                                  id: true,
+                                  title: true,
+                                  slug: true,
+                                  excerpt: true,
+                                  image: true,
+                                  status: true,
+                                  publishedAt: true,
+                                  createdAt: true,
+                                  readingTime: true,
+                                  author: { select: { name: true, username: true } },
+                                  category: { select: { name: true } },
+                              },
+                          },
+                      },
+                  })
+                : Promise.resolve([])
         ])
 
         totalPosts = postsCount.reduce((acc, curr) => acc + curr._count, 0)
@@ -60,6 +103,25 @@ export default async function AdminDashboard({ params }: { params: Promise<{ use
         totalComments = commentsCount
         totalViews = viewsAgg._sum.views || 0
         recentPosts = latest
+        savedCount = bookmarksCount
+        savedBookmarks = rawBookmarks
+            .filter((b: any) => b.post && b.post.status === 'PUBLISHED')
+            .map((b: any) => ({
+                id: b.id,
+                createdAt: b.createdAt.toISOString(),
+                post: {
+                    id: b.post.id,
+                    title: b.post.title,
+                    slug: b.post.slug,
+                    excerpt: b.post.excerpt,
+                    image: b.post.image,
+                    publishedAt: b.post.publishedAt ? b.post.publishedAt.toISOString() : null,
+                    createdAt: b.post.createdAt.toISOString(),
+                    readingTime: b.post.readingTime,
+                    author: b.post.author,
+                    category: b.post.category,
+                },
+            }))
     } catch (error) {
         console.error("DASHBOARD_STATS_ERROR: Database error occurred:", error)
     }
@@ -94,7 +156,49 @@ export default async function AdminDashboard({ params }: { params: Promise<{ use
                 </div>
             </div>
 
-            {/* Stats Grid */}
+            {/* Dashboard Tabs */}
+            <div
+                role="tablist"
+                aria-label="Dashboard sections"
+                className="inline-flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border/50"
+            >
+                <Link
+                    href={`/${username}`}
+                    role="tab"
+                    aria-selected={activeTab === "overview"}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        activeTab === "overview"
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                    }`}
+                >
+                    Overview
+                </Link>
+                <Link
+                    href={`/${username}?tab=saved`}
+                    role="tab"
+                    aria-selected={activeTab === "saved"}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        activeTab === "saved"
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                    }`}
+                >
+                    <Bookmark className="w-4 h-4" />
+                    <span>Saved Posts</span>
+                    {savedCount > 0 && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                            {savedCount}
+                        </span>
+                    )}
+                </Link>
+            </div>
+
+            {activeTab === "saved" ? (
+                <SavedPostsList initialBookmarks={savedBookmarks} />
+            ) : (
+                <>
+                    {/* Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {statCards.map((stat, index) => {
                     const Icon = stat.icon
@@ -167,6 +271,8 @@ export default async function AdminDashboard({ params }: { params: Promise<{ use
                     </div>
                 )}
             </div>
+                </>
+            )}
         </div>
     )
 }
