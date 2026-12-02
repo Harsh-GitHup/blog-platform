@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Bookmark } from "lucide-react"
 import toast from "react-hot-toast"
@@ -22,6 +22,10 @@ export default function BookmarkButton({
     const [isBookmarked, setIsBookmarked] = useState(initialIsBookmarked)
     const [isLoading, setIsLoading] = useState(false)
 
+    useEffect(() => {
+        setIsBookmarked(initialIsBookmarked)
+    }, [initialIsBookmarked])
+
     const handleToggle = async () => {
         if (!isAuthenticated) {
             toast.error("Please sign in to save posts")
@@ -42,6 +46,7 @@ export default function BookmarkButton({
                         ? "Post saved to your bookmarks"
                         : "Removed from saved posts"
                 )
+                router.refresh()
             } else {
                 setIsBookmarked(previous)
                 toast.error(result.error || "Failed to toggle bookmark")

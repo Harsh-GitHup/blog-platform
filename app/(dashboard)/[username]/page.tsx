@@ -41,87 +41,95 @@ export default async function AdminDashboard({
     let savedBookmarks: SavedBookmarkItem[] = []
 
     try {
-        const [postsCount, likesCount, commentsCount, viewsAgg, latest, bookmarksCount, rawBookmarks] = await Promise.all([
-            db.post.groupBy({
-                by: ['status'],
-                where: { authorId: session.user.id },
-                _count: true,
-            }),
-            db.like.count({
-                where: { post: { authorId: session.user.id } }
-            }),
-            db.comment.count({
-                where: { post: { authorId: session.user.id } }
-            }),
-            db.post.aggregate({
-                where: { authorId: session.user.id },
-                _sum: { views: true }
-            }),
-            db.post.findMany({
-                where: { authorId: session.user.id },
-                take: 5,
-                orderBy: { createdAt: 'desc' },
-                include: { author: true }
-            }),
-            db.bookmark.count({
-                where: {
-                    userId: session.user.id,
-                    post: { status: 'PUBLISHED' },
-                }
-            }),
-            activeTab === "saved"
-                ? db.bookmark.findMany({
-                      where: {
-                          userId: session.user.id,
-                          post: { status: 'PUBLISHED' },
-                      },
-                      orderBy: { createdAt: 'desc' },
-                      include: {
-                          post: {
-                              select: {
-                                  id: true,
-                                  title: true,
-                                  slug: true,
-                                  excerpt: true,
-                                  image: true,
-                                  status: true,
-                                  publishedAt: true,
-                                  createdAt: true,
-                                  readingTime: true,
-                                  author: { select: { name: true, username: true } },
-                                  category: { select: { name: true } },
-                              },
-                          },
-                      },
-                  })
-                : Promise.resolve([])
-        ])
+        const bookmarkCountQuery = db.bookmark.count({
+            where: {
+                userId: session.user.id,
+                post: { status: 'PUBLISHED' },
+            },
+        })
 
-        totalPosts = postsCount.reduce((acc, curr) => acc + curr._count, 0)
-        publishedPosts = postsCount.find(p => p.status === 'PUBLISHED')?._count || 0
-        totalLikes = likesCount
-        totalComments = commentsCount
-        totalViews = viewsAgg._sum.views || 0
-        recentPosts = latest
-        savedCount = bookmarksCount
-        savedBookmarks = rawBookmarks
-            .filter((b: any) => b.post && b.post.status === 'PUBLISHED')
-            .map((b: any) => ({
-                id: b.id,
-                createdAt: b.createdAt.toISOString(),
-                post: {
-                    id: b.post.id,
-                    title: b.post.title,
-                    slug: b.post.slug,
-                    excerpt: b.post.excerpt,
-                    image: b.post.image,
-                    publishedAt: b.post.publishedAt ? b.post.publishedAt.toISOString() : null,
-                    createdAt: b.post.createdAt.toISOString(),
-                    readingTime: b.post.readingTime,
-                    author: b.post.author,
-                    category: b.post.category,
-                },
-            }))
+        if (activeTab === "saved") {
+            const [bookmarksCount, rawBookmarks] = await Promise.all([
+                bookmarkCountQuery,
+                db.bookmark.findMany({
+                    where: {
+                        userId: session.user.id,
+                        post: { status: 'PUBLISHED' },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        post: {
+                            select: {
+                                id: true,
+                                title: true,
+                                slug: true,
+                                excerpt: true,
+                                image: true,
+                                status: true,
+                                publishedAt: true,
+                                createdAt: true,
+                                readingTime: true,
+                                author: { select: { name: true, username: true } },
+                                category: { select: { name: true } },
+                            },
+                        },
+                    },
+                }),
+            ])
+
+            savedCount = bookmarksCount
+            savedBookmarks = rawBookmarks
+                .filter((b) => b.post && b.post.status === 'PUBLISHED')
+                .map((b) => ({
+                    id: b.id,
+                    createdAt: b.createdAt.toISOString(),
+                    post: {
+                        id: b.post.id,
+                        title: b.post.title,
+                        slug: b.post.slug,
+                        excerpt: b.post.excerpt,
+                        image: b.post.image,
+                        publishedAt: b.post.publishedAt ? b.post.publishedAt.toISOString() : null,
+                        createdAt: b.post.createdAt.toISOString(),
+                        readingTime: b.post.readingTime,
+                        author: b.post.author,
+                        category: b.post.category,
+                    },
+                }))
+        } else {
+            const [postsCount, likesCount, commentsCount, viewsAgg, latest, bookmarksCount] = await Promise.all([
+                db.post.groupBy({
+                    by: ['status'],
+                    where: { authorId: session.user.id },
+                    _count: true,
+                }),
+                db.like.count({
+                    where: { post: { authorId: session.user.id } }
+                }),
+                db.comment.count({
+                    where: { post: { authorId: session.user.id } }
+                }),
+                db.post.aggregate({
+                    where: { authorId: session.user.id },
+                    _sum: { views: true }
+                }),
+                db.post.findMany({
+                    where: { authorId: session.user.id },
+                    take: 5,
+                    orderBy: { createdAt: 'desc' },
+                    include: { author: true }
+                }),
+                bookmarkCountQuery,
+            ])
+
+            totalPosts = postsCount.reduce((acc, curr) => acc + curr._count, 0)
+            publishedPosts = postsCount.find(p => p.status === 'PUBLISHED')?._count || 0
+            totalLikes = likesCount
+            totalComments = commentsCount
+            totalViews = viewsAgg._sum.views || 0
+            recentPosts = latest
+            savedCount = bookmarksCount
+        }
     } catch (error) {
         console.error("DASHBOARD_STATS_ERROR: Database error occurred:", error)
     }

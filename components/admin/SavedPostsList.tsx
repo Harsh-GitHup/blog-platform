@@ -39,14 +39,14 @@ export default function SavedPostsList({
 }) {
     const router = useRouter()
     const [bookmarks, setBookmarks] = useState<SavedBookmarkItem[]>(initialBookmarks)
-    const [removingId, setRemovingId] = useState<string | null>(null)
+    const [removingIds, setRemovingIds] = useState<string[]>([])
 
     useEffect(() => {
         setBookmarks(initialBookmarks)
     }, [initialBookmarks])
 
     const handleRemove = async (postId: string) => {
-        setRemovingId(postId)
+        setRemovingIds((prev) => [...prev, postId])
         try {
             const res = await toggleBookmark(postId)
             if (res.success) {
@@ -59,7 +59,7 @@ export default function SavedPostsList({
         } catch {
             toast.error("Failed to remove bookmark")
         } finally {
-            setRemovingId(null)
+            setRemovingIds((prev) => prev.filter((id) => id !== postId))
         }
     }
 
@@ -90,7 +90,7 @@ export default function SavedPostsList({
             {bookmarks.map((item) => {
                 const { post } = item
                 const displayDate = formatShortDate(post.publishedAt || post.createdAt)
-                const isRemoving = removingId === post.id
+                const isRemoving = removingIds.includes(post.id)
 
                 return (
                     <article

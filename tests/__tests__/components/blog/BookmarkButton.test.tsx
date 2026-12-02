@@ -4,10 +4,12 @@ import { toggleBookmark } from "@/app/actions/post-interactions"
 import toast from "react-hot-toast"
 
 const pushMock = jest.fn()
+const refreshMock = jest.fn()
 
 jest.mock("next/navigation", () => ({
     useRouter: () => ({
         push: pushMock,
+        refresh: refreshMock,
     }),
 }))
 
@@ -79,7 +81,30 @@ describe("BookmarkButton Component", () => {
         await waitFor(() => {
             expect(toggleBookmark).toHaveBeenCalledWith("post-1")
             expect(toast.success).toHaveBeenCalled()
+            expect(refreshMock).toHaveBeenCalled()
         })
+    })
+
+    it("syncs state when initialIsBookmarked prop updates", () => {
+        const { rerender } = render(
+            <BookmarkButton
+                postId="post-1"
+                initialIsBookmarked={false}
+                isAuthenticated={true}
+            />
+        )
+
+        expect(screen.getByText("Save")).toBeInTheDocument()
+
+        rerender(
+            <BookmarkButton
+                postId="post-1"
+                initialIsBookmarked={true}
+                isAuthenticated={true}
+            />
+        )
+
+        expect(screen.getByText("Saved")).toBeInTheDocument()
     })
 
     it("reverts optimistic update and shows error toast on failure", async () => {

@@ -96,6 +96,15 @@ export async function likeComment(commentId: string, postId: string, sessionId: 
     }
 }
 
+function hasErrorCode(error: unknown, expected: string): boolean {
+    return (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === expected
+    )
+}
+
 export async function toggleBookmark(postId: string): Promise<
     | { success: true; action: "saved" | "removed" }
     | { success: false; error: string }
@@ -140,17 +149,17 @@ export async function toggleBookmark(postId: string): Promise<
             await db.bookmark.create({
                 data: { userId: session.user.id, postId: trimmedPostId },
             })
-        } catch (createError: any) {
+        } catch (createError: unknown) {
             // Ignore duplicate-key race from rapid double-clicks on @@unique([userId, postId]).
-            if (createError?.code !== "P2002") {
+            if (!hasErrorCode(createError, "P2002")) {
                 throw createError
             }
         }
 
         revalidateBookmarkPaths()
         return { success: true, action: "saved" }
-    } catch (error: any) {
-        if (error?.code === "P2023") {
+    } catch (error: unknown) {
+        if (hasErrorCode(error, "P2023")) {
             return { success: false, error: "Post not found or unavailable" }
         }
         console.error("Error toggling bookmark:", error)
