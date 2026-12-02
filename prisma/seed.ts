@@ -8,6 +8,7 @@ async function main() {
     console.log('Cleaning up existing database...')
     await prisma.commentLike.deleteMany({})
     await prisma.like.deleteMany({})
+    await prisma.bookmark.deleteMany({})
     await prisma.comment.deleteMany({ where: { parentId: { not: null } } })
     await prisma.comment.deleteMany({})
     await prisma.post.deleteMany({})
