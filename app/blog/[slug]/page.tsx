@@ -6,6 +6,7 @@ import { notFound } from "next/navigation"
 import { formatDate } from "@/lib/utils"
 import Image from "next/image"
 import LikeButton from "@/components/blog/LikeButton"
+import BookmarkButton from "@/components/blog/BookmarkButton"
 import CommentSection from "@/components/blog/CommentSection"
 import ViewTracker from "@/components/blog/ViewTracker"
 import { Eye } from "lucide-react"
@@ -50,6 +51,18 @@ export default async function PostPage({ params }: PostPageProps) {
             notFound()
         }
     }
+
+    const existingBookmark = session?.user?.id
+        ? await db.bookmark.findUnique({
+              where: {
+                  userId_postId: {
+                      userId: session.user.id,
+                      postId: post.id,
+                  },
+              },
+              select: { id: true },
+          })
+        : null
 
     // Build comment tree from flat list
     const commentMap = new Map()
@@ -145,11 +158,16 @@ export default async function PostPage({ params }: PostPageProps) {
 
             <hr className="my-12" />
 
-            <div className="flex justify-between items-center mb-12">
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-12">
                 <LikeButton 
                     postId={post.id} 
                     initialLikes={post._count.likes} 
                     initialIsLiked={false} 
+                />
+                <BookmarkButton
+                    postId={post.id}
+                    initialIsBookmarked={Boolean(existingBookmark)}
+                    isAuthenticated={Boolean(session?.user?.id)}
                 />
             </div>
 
