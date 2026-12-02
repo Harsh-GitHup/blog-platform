@@ -95,3 +95,65 @@ export async function likeComment(commentId: string, postId: string, sessionId: 
         return { success: false, error: "Failed to toggle comment like" }
     }
 }
+
+export async function toggleBookmark(postId: string): Promise<
+    | { success: true; action: "saved" | "removed" }
+    | { success: false; error: string }
+> {
+    try {
+        const session = await getServerSession(authOptions)
+        if (!session?.user?.id) {
+            return { success: false, error: "Unauthorized" }
+        }
+
+        const trimmedPostId = typeof postId === "string" ? postId.trim() : ""
+        if (!trimmedPostId) {
+            return { success: false, error: "Post not found or unavailable" }
+        }
+
+        const post = await db.post.findUnique({
+            where: { id: trimmedPostId },
+            select: { id: true, slug: true, status: true },
+        })
+
+        if (!post || post.status !== "PUBLISHED") {
+            return { success: false, error: "Post not found or unavailable" }
+        }
+
+        const revalidateBookmarkPaths = () => {
+            revalidatePath(`/blog/${post.slug}`)
+            if (session.user.username) {
+                revalidatePath(`/${session.user.username}`)
+            }
+        }
+
+        const deleted = await db.bookmark.deleteMany({
+            where: { userId: session.user.id, postId: trimmedPostId },
+        })
+
+        if (deleted.count > 0) {
+            revalidateBookmarkPaths()
+            return { success: true, action: "removed" }
+        }
+
+        try {
+            await db.bookmark.create({
+                data: { userId: session.user.id, postId: trimmedPostId },
+            })
+        } catch (createError: any) {
+            // Ignore duplicate-key race from rapid double-clicks on @@unique([userId, postId]).
+            if (createError?.code !== "P2002") {
+                throw createError
+            }
+        }
+
+        revalidateBookmarkPaths()
+        return { success: true, action: "saved" }
+    } catch (error: any) {
+        if (error?.code === "P2023") {
+            return { success: false, error: "Post not found or unavailable" }
+        }
+        console.error("Error toggling bookmark:", error)
+        return { success: false, error: "Failed to toggle bookmark" }
+    }
+}

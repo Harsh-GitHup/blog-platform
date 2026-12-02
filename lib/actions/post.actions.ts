@@ -143,6 +143,7 @@ export async function deletePost(id: string) {
         }
         await db.comment.deleteMany({ where: { postId: id } })
         await db.like.deleteMany({ where: { postId: id } })
+        await db.bookmark.deleteMany({ where: { postId: id } })
         
         await db.post.delete({ where: { id } })
         revalidatePath(`/${session.user.username || 'admin'}`)
