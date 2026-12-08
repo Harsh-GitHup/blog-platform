@@ -1,0 +1,40 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "output": {
+    "filePath": "repomix-output.xml",
+    "style": "xml",
+    "parsableStyle": true,
+    "compress": true,
+    "removeComments": false,
+    "removeEmptyLines": true,
+    "showLineNumbers": true,
+    "topFilesLength": 10,
+    "git": {
+      "sortByChanges": true,
+      "includeDiffs": false
+    }
+  },
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      ".planning/**",
+      ".agents/**",
+      ".gemini/**",
+      "conductor/**",
+      "public/**",
+      "tests/**",
+      "coverage/**",
+      "playwright-report/**",
+      "test-results/**",
+      "repomix-output.*",
+      "package-lock.json",
+      "pnpm-lock.yaml",
+      "yarn.lock",
+      "*.log"
+    ]
+  },
+  "security": {
+    "enableSecurityCheck": true
+  }
+}

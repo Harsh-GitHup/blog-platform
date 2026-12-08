@@ -16,4 +16,13 @@ const config: Config = {
   testPathIgnorePatterns: ['<rootDir>/tests/e2e/'],
 }
 
-export default createJestConfig(config)
+const getJestConfig = createJestConfig(config)
+
+export default async () => {
+  const resolved = await getJestConfig()
+  resolved.transformIgnorePatterns = [
+    '/node_modules/(?!(htmlparser2|domelementtype|domhandler|domutils|dom-serializer|entities|nanoid)/)',
+    '^.+\\.module\\.(css|sass|scss)$',
+  ]
+  return resolved
+}

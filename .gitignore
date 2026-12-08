@@ -44,6 +44,14 @@ next-env.d.ts
 .vscode
 .idea
 
+# AI Agent Planning & Repo Context Packs (GSD / Repomix)
+conductor/
+.planning/
+repomix-output.*
+graphify*
+.playwright*
+
 # local documentations & test scripts
 /docs/
 /docs/scratch/
+/prisma/seed-data*.json
