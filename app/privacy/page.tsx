@@ -1,13 +1,13 @@
 // app/privacy/page.tsx
 export const metadata = {
-    title: "Privacy Policy | Blogify",
+    title: "Privacy Policy",
     description: "Privacy Policy for Blogify",
 }
 
 export default function PrivacyPolicyPage() {
     return (
-        <div className="container max-w-4xl mx-auto py-12 px-4">
-            <h1 className="text-4xl font-heading font-extrabold mb-8 text-foreground">Privacy Policy</h1>
+        <div className="max-w-3xl mx-auto py-8 sm:py-12">
+            <h1 className="text-3xl sm:text-4xl font-heading font-medium tracking-[-0.02em] mb-8 text-foreground">Privacy Policy</h1>
             
             <div className="prose prose-neutral dark:prose-invert max-w-none">
                 <p className="lead">

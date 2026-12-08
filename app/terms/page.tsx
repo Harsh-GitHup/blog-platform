@@ -1,13 +1,13 @@
 // app/terms/page.tsx
 export const metadata = {
-    title: "Terms of Service | Blogify",
+    title: "Terms of Service",
     description: "Terms of Service for Blogify",
 }
 
 export default function TermsOfServicePage() {
     return (
-        <div className="container max-w-4xl mx-auto py-12 px-4">
-            <h1 className="text-4xl font-heading font-extrabold mb-8 text-foreground">Terms of Service</h1>
+        <div className="max-w-3xl mx-auto py-8 sm:py-12">
+            <h1 className="text-3xl sm:text-4xl font-heading font-medium tracking-[-0.02em] mb-8 text-foreground">Terms of Service</h1>
             
             <div className="prose prose-neutral dark:prose-invert max-w-none">
                 <p className="lead">

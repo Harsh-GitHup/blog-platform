@@ -1,14 +1,25 @@
 // app/sitemap.ts
 import { MetadataRoute } from 'next'
+import { PostStatus } from '@prisma/client'
 import { db } from '@/lib/db'
+
+export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const now = new Date()
     
     let posts: { slug: string, updatedAt: Date }[] = [];
     try {
         posts = await db.post.findMany({
-            where: { status: 'PUBLISHED' },
+            where: {
+                status: PostStatus.PUBLISHED,
+                OR: [
+                    { scheduledPublishAt: null },
+                    { scheduledPublishAt: { isSet: false } },
+                    { scheduledPublishAt: { lte: now } },
+                ],
+            },
             select: { slug: true, updatedAt: true },
         })
     } catch (error) {
