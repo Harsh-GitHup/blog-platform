@@ -54,3 +54,61 @@ export function calculateReadingTime(content: string) {
   const time = Math.ceil(words / wordsPerMinute)
   return time
 }
+
+const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i
+
+export function isValidObjectId(id: unknown): id is string {
+  return typeof id === "string" && OBJECT_ID_REGEX.test(id)
+}
+
+export const UT_URL_KEY_REGEX = /(?:utfs\.io|\.ufs\.sh)\/f\/([a-zA-Z0-9._-]+)/
+export const UT_URL_KEY_GLOBAL_REGEX = /(?:utfs\.io|\.ufs\.sh)\/f\/([a-zA-Z0-9._-]+)/g
+
+export function extractUploadThingKey(url: string | null | undefined): string | null {
+  if (!url) return null
+  const match = url.match(UT_URL_KEY_REGEX)
+  return match ? match[1] : null
+}
+
+export function extractUploadThingKeysFromHtml(html: string | null | undefined): string[] {
+  if (!html) return []
+  const keys = new Set<string>()
+  for (const match of html.matchAll(UT_URL_KEY_GLOBAL_REGEX)) {
+    keys.add(match[1])
+  }
+  return Array.from(keys)
+}
+
+const CONFIGURED_IMAGE_HOSTS = new Set([
+  "utfs.io",
+  "lh3.googleusercontent.com",
+  "avatars.githubusercontent.com",
+  "images.unsplash.com",
+  "i.pravatar.cc",
+])
+
+export function isRenderableImageSrc(src: unknown): src is string {
+  if (typeof src !== "string") return false
+  const trimmed = src.trim()
+  if (!trimmed) return false
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+  } catch {
+    return false
+  }
+}
+
+export function shouldUnoptimizeImage(src: string): boolean {
+  if (process.env.NODE_ENV === "development") return true
+  if (src.startsWith("/")) return false
+  try {
+    const { hostname } = new URL(src)
+    if (CONFIGURED_IMAGE_HOSTS.has(hostname)) return false
+    if (hostname.endsWith(".ufs.sh")) return false
+    return true
+  } catch {
+    return true
+  }
+}

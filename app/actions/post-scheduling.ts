@@ -6,8 +6,9 @@ import { getServerSession } from "next-auth"
 import { revalidatePath } from "next/cache"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { parseFuturePublishTimestamp } from "@/lib/utils"
+import { parseFuturePublishTimestamp, isValidObjectId } from "@/lib/utils"
 import { hasErrorCode } from "./post-visibility"
+import { rateLimit } from "@/lib/rate-limit"
 
 interface ScheduledPostSummary {
     id: string
@@ -93,9 +94,22 @@ export async function schedulePost(
             return { success: false, error: "Unauthorized" }
         }
 
+        const rateLimitResult = await rateLimit({
+            action: "schedule-post",
+            identifier: session.user.id,
+            limit: 20,
+            windowMs: 60_000,
+        })
+        if (!rateLimitResult.ok) {
+            return { success: false, error: rateLimitResult.error }
+        }
+
         const trimmedPostId = normalizePostId(postId)
         if (!trimmedPostId) {
             return { success: false, error: "Post ID is required" }
+        }
+        if (!isValidObjectId(trimmedPostId)) {
+            return { success: false, error: "Post not found" }
         }
 
         const parsedDate = parseFuturePublishTimestamp(scheduledPublishAt)
@@ -140,9 +154,22 @@ export async function unschedulePost(postId: string): Promise<ScheduleActionResu
             return { success: false, error: "Unauthorized" }
         }
 
+        const rateLimitResult = await rateLimit({
+            action: "unschedule-post",
+            identifier: session.user.id,
+            limit: 20,
+            windowMs: 60_000,
+        })
+        if (!rateLimitResult.ok) {
+            return { success: false, error: rateLimitResult.error }
+        }
+
         const trimmedPostId = normalizePostId(postId)
         if (!trimmedPostId) {
             return { success: false, error: "Post ID is required" }
+        }
+        if (!isValidObjectId(trimmedPostId)) {
+            return { success: false, error: "Post not found" }
         }
 
         const ownership = await findOwnedPost(trimmedPostId, session.user.id)
@@ -186,6 +213,14 @@ export async function publishDueScheduledPosts(
         let scopedAuthorId: string | undefined
 
         if (cronSecret !== undefined) {
+            const secretLimit = await rateLimit({
+                action: "publish-scheduled-cron",
+                limit: 30,
+                windowMs: 60_000,
+            })
+            if (!secretLimit.ok) {
+                return { success: false, error: secretLimit.error }
+            }
             const expectedSecret = process.env.CRON_SECRET
             if (!expectedSecret || !cronSecret || !secretsMatch(cronSecret, expectedSecret)) {
                 return { success: false, error: "Unauthorized" }
@@ -195,7 +230,20 @@ export async function publishDueScheduledPosts(
             if (!session?.user?.id) {
                 return { success: false, error: "Unauthorized" }
             }
-            if (session.user.role !== "ADMIN") {
+            const rateLimitResult = await rateLimit({
+                action: "publish-scheduled",
+                identifier: session.user.id,
+                limit: 10,
+                windowMs: 60_000,
+            })
+            if (!rateLimitResult.ok) {
+                return { success: false, error: rateLimitResult.error }
+            }
+            const dbUser = await db.user.findUnique({
+                where: { id: session.user.id },
+                select: { role: true },
+            })
+            if (dbUser?.role !== "ADMIN") {
                 scopedAuthorId = session.user.id
             }
         }
@@ -244,7 +292,7 @@ export async function publishDueScheduledPosts(
         return {
             success: true,
             publishedCount: result.count,
-            slugs: duePosts.map((post) => post.slug),
+            slugs: result.count > 0 ? duePosts.map((post) => post.slug) : [],
         }
     } catch (error: unknown) {
         console.error("Error publishing scheduled posts:", error)

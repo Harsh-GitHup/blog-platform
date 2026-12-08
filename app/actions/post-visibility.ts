@@ -1,5 +1,6 @@
 import { PostStatus } from "@prisma/client"
 import { db } from "@/lib/db"
+import { isValidObjectId } from "@/lib/utils"
 
 export function hasErrorCode(error: unknown, expected: string): boolean {
     return (
@@ -26,7 +27,7 @@ export function isPostPubliclyVisible(
 
 export async function findPubliclyVisiblePost(postId: string, now = new Date()) {
     const trimmedPostId = typeof postId === "string" ? postId.trim() : ""
-    if (!trimmedPostId) {
+    if (!isValidObjectId(trimmedPostId)) {
         return null
     }
 

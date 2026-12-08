@@ -4,37 +4,86 @@ import { db } from "@/lib/db"
 import { pusherServer } from "@/lib/pusher"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
-
+import { getOrIssueInteractionActor } from "@/lib/interaction-session"
 import { revalidatePath } from "next/cache"
 import { findPubliclyVisiblePost, hasErrorCode } from "./post-visibility"
+import { rateLimit } from "@/lib/rate-limit"
+import { isValidObjectId } from "@/lib/utils"
 
-export async function likePost(postId: string, sessionId: string) {
+const MAX_COMMENT_LENGTH = 2000
+
+async function checkPublicInteractionRateLimit(action: string, limit: number) {
+    const session = await getServerSession(authOptions)
+    return rateLimit({
+        action,
+        identifier: session?.user?.id,
+        limit,
+        windowMs: 60_000,
+    })
+}
+
+export type PublicCommentPayload = {
+    id: string
+    content: string
+    createdAt: Date
+    parentId: string | null
+    user: { name: string | null; image: string | null } | null
+    likesCount: number
+    isLiked: boolean
+    replies: PublicCommentPayload[]
+}
+
+async function triggerPostEvent(postId: string, event: string, payload: unknown) {
+    if (!pusherServer) return
     try {
+        await pusherServer.trigger(`post-${postId}`, event, payload)
+    } catch (error) {
+        console.error(`Error triggering Pusher event ${event}:`, error)
+    }
+}
+
+export async function likePost(postId: string) {
+    try {
+        const rateLimitResult = await checkPublicInteractionRateLimit("toggle-like", 30)
+        if (!rateLimitResult.ok) {
+            return { success: false, error: rateLimitResult.error }
+        }
+
         const post = await findPubliclyVisiblePost(postId)
-        if (!post) {
+        if (!post || post.status !== "PUBLISHED") {
             return { success: false, error: "Post not found or unavailable" }
         }
 
-        const session = await getServerSession(authOptions)
-        const userId = session?.user?.id
-
-        const existingLike = await db.like.findFirst({
-            where: { postId, sessionId },
-        })
-
-        if (existingLike) {
-            await db.like.delete({ where: { id: existingLike.id } })
-            await pusherServer.trigger(`post-${postId}`, "like-update", { action: "unlike", sessionId })
-            revalidatePath('/blog/[slug]', 'page')
-            return { success: true, action: "unlike" }
+        const actor = await getOrIssueInteractionActor()
+        if (!actor.ok) {
+            return { success: false, error: actor.error }
         }
 
-        await db.like.create({
-            data: { postId, sessionId, userId: userId || null },
+        const existingLike = await db.like.findFirst({
+            where: { postId: post.id, sessionId: actor.sessionId },
         })
-        await pusherServer.trigger(`post-${postId}`, "like-update", { action: "like", sessionId })
-        revalidatePath('/blog/[slug]', 'page')
-        return { success: true, action: "like" }
+
+        let action: "like" | "unlike"
+        if (existingLike) {
+            await db.like.delete({ where: { id: existingLike.id } })
+            action = "unlike"
+        } else {
+            try {
+                await db.like.create({
+                    data: { postId: post.id, sessionId: actor.sessionId, userId: actor.userId },
+                })
+            } catch (createError: unknown) {
+                if (!hasErrorCode(createError, "P2002")) {
+                    throw createError
+                }
+            }
+            action = "like"
+        }
+
+        const likesCount = await db.like.count({ where: { postId: post.id } })
+        await triggerPostEvent(post.id, "like-update", { action, likesCount })
+        revalidatePath(`/blog/${post.slug}`)
+        return { success: true, action, likesCount }
     } catch (error) {
         if (hasErrorCode(error, "P2023")) {
             return { success: false, error: "Post not found or unavailable" }
@@ -44,38 +93,79 @@ export async function likePost(postId: string, sessionId: string) {
     }
 }
 
-export async function addComment(postId: string, content: string, sessionId: string, parentId?: string) {
+export async function addComment(postId: string, content: string, parentId?: string) {
     try {
-        if (!content || content.trim().length === 0) {
+        const rateLimitResult = await checkPublicInteractionRateLimit("create-comment", 15)
+        if (!rateLimitResult.ok) {
+            return { success: false, error: rateLimitResult.error }
+        }
+
+        const trimmedContent = typeof content === "string" ? content.trim() : ""
+        if (trimmedContent.length === 0) {
             return { success: false, error: "Comment cannot be empty" }
+        }
+        if (trimmedContent.length > MAX_COMMENT_LENGTH) {
+            return { success: false, error: `Comment must be ${MAX_COMMENT_LENGTH} characters or less` }
         }
 
         const post = await findPubliclyVisiblePost(postId)
-        if (!post) {
+        if (!post || post.status !== "PUBLISHED") {
             return { success: false, error: "Post not found or unavailable" }
         }
 
-        const session = await getServerSession(authOptions)
-        const userId = session?.user?.id
+        let verifiedParentId: string | undefined
+        if (parentId !== undefined && parentId !== null) {
+            const trimmedParentId = typeof parentId === "string" ? parentId.trim() : ""
+            if (!isValidObjectId(trimmedParentId)) {
+                return { success: false, error: "Comment not found" }
+            }
+            const parentComment = await db.comment.findUnique({
+                where: { id: trimmedParentId },
+                select: { id: true, postId: true },
+            })
+            if (!parentComment || parentComment.postId !== post.id) {
+                return { success: false, error: "Comment not found" }
+            }
+            verifiedParentId = parentComment.id
+        }
+
+        const actor = await getOrIssueInteractionActor()
+        if (!actor.ok) {
+            return { success: false, error: actor.error }
+        }
 
         const comment = await db.comment.create({
             data: {
-                content,
-                postId,
-                sessionId,
-                userId: userId || null,
-                ...(parentId && { parentId }),
+                content: trimmedContent,
+                postId: post.id,
+                sessionId: actor.sessionId,
+                userId: actor.userId,
+                ...(verifiedParentId ? { parentId: verifiedParentId } : {}),
             },
-            include: {
+            select: {
+                id: true,
+                content: true,
+                createdAt: true,
+                parentId: true,
                 user: { select: { name: true, image: true } },
-                likes: true,
-                replies: { include: { user: { select: { name: true, image: true } }, likes: true } }
             },
         })
 
-        await pusherServer.trigger(`post-${postId}`, "new-comment", comment)
-        revalidatePath('/blog/[slug]', 'page')
-        return { success: true, comment }
+        // Never serialize sessionId or userId into returned or broadcast payloads.
+        const publicComment: PublicCommentPayload = {
+            id: comment.id,
+            content: comment.content,
+            createdAt: comment.createdAt,
+            parentId: comment.parentId ?? null,
+            user: comment.user ?? null,
+            likesCount: 0,
+            isLiked: false,
+            replies: [],
+        }
+
+        await triggerPostEvent(post.id, "new-comment", publicComment)
+        revalidatePath(`/blog/${post.slug}`)
+        return { success: true, comment: publicComment }
     } catch (error) {
         if (hasErrorCode(error, "P2023")) {
             return { success: false, error: "Post not found or unavailable" }
@@ -85,33 +175,76 @@ export async function addComment(postId: string, content: string, sessionId: str
     }
 }
 
-export async function likeComment(commentId: string, postId: string, sessionId: string) {
+export async function likeComment(commentId: string, postId: string) {
     try {
+        const rateLimitResult = await checkPublicInteractionRateLimit("toggle-comment-like", 30)
+        if (!rateLimitResult.ok) {
+            return { success: false, error: rateLimitResult.error }
+        }
+
+        const trimmedCommentId = typeof commentId === "string" ? commentId.trim() : ""
+        if (!trimmedCommentId) {
+            return { success: false, error: "Comment not found" }
+        }
+
         const post = await findPubliclyVisiblePost(postId)
-        if (!post) {
+        if (!post || post.status !== "PUBLISHED") {
             return { success: false, error: "Post not found or unavailable" }
         }
 
-        const session = await getServerSession(authOptions)
-        const userId = session?.user?.id
-
-        const existingLike = await db.commentLike.findFirst({
-            where: { commentId, sessionId },
-        })
-
-        if (existingLike) {
-            await db.commentLike.delete({ where: { id: existingLike.id } })
-            await pusherServer.trigger(`post-${postId}`, "comment-like-update", { action: "unlike", commentId, sessionId })
-            revalidatePath('/blog/[slug]', 'page')
-            return { success: true, action: "unlike" }
+        if (!isValidObjectId(trimmedCommentId)) {
+            return { success: false, error: "Comment not found" }
         }
 
-        await db.commentLike.create({
-            data: { commentId, sessionId, userId: userId || null },
+        const targetComment = await db.comment.findUnique({
+            where: { id: trimmedCommentId },
+            select: { id: true, postId: true },
         })
-        await pusherServer.trigger(`post-${postId}`, "comment-like-update", { action: "like", commentId, sessionId })
-        revalidatePath('/blog/[slug]', 'page')
-        return { success: true, action: "like" }
+        if (!targetComment || targetComment.postId !== post.id) {
+            return { success: false, error: "Comment not found" }
+        }
+
+        const actor = await getOrIssueInteractionActor()
+        if (!actor.ok) {
+            return { success: false, error: actor.error }
+        }
+
+        const existingLike = await db.commentLike.findFirst({
+            where: { commentId: targetComment.id, sessionId: actor.sessionId },
+        })
+
+        let action: "like" | "unlike"
+        if (existingLike) {
+            await db.commentLike.delete({ where: { id: existingLike.id } })
+            action = "unlike"
+        } else {
+            try {
+                await db.commentLike.create({
+                    data: {
+                        commentId: targetComment.id,
+                        sessionId: actor.sessionId,
+                        userId: actor.userId,
+                    },
+                })
+            } catch (createError: unknown) {
+                if (!hasErrorCode(createError, "P2002")) {
+                    throw createError
+                }
+            }
+            action = "like"
+        }
+
+        const likesCount = await db.commentLike.count({
+            where: { commentId: targetComment.id },
+        })
+
+        await triggerPostEvent(post.id, "comment-like-update", {
+            action,
+            commentId: targetComment.id,
+            likesCount,
+        })
+        revalidatePath(`/blog/${post.slug}`)
+        return { success: true, action, likesCount }
     } catch (error) {
         if (hasErrorCode(error, "P2023")) {
             return { success: false, error: "Post not found or unavailable" }
@@ -131,8 +264,18 @@ export async function toggleBookmark(postId: string): Promise<
             return { success: false, error: "Unauthorized" }
         }
 
+        const rateLimitResult = await rateLimit({
+            action: "toggle-bookmark",
+            identifier: session.user.id,
+            limit: 30,
+            windowMs: 60_000,
+        })
+        if (!rateLimitResult.ok) {
+            return { success: false, error: rateLimitResult.error }
+        }
+
         const trimmedPostId = typeof postId === "string" ? postId.trim() : ""
-        if (!trimmedPostId) {
+        if (!isValidObjectId(trimmedPostId)) {
             return { success: false, error: "Post not found or unavailable" }
         }
 

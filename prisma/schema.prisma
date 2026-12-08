@@ -74,8 +74,8 @@ model Post {
   tags          Tag[]     @relation("PostTags", fields: [tagIds], references: [id])
   views         Int       @default(0)
   
-  author        User      @relation(fields: [authorId], references: [id])
-  category      Category? @relation(fields: [categoryId], references: [id])
+  author        User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category      Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   comments      Comment[]
   likes         Like[]
   bookmarks     Bookmark[]
@@ -86,6 +86,7 @@ model Post {
   @@index([publishedAt(sort: Desc), status])
   @@index([status, scheduledPublishAt])
   @@index([categoryId, publishedAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
 }
 
 model Category {
@@ -121,6 +122,9 @@ model Comment {
   parent    Comment?  @relation("CommentToComment", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   replies   Comment[] @relation("CommentToComment")
   likes     CommentLike[]
+
+  @@index([postId, createdAt(sort: Asc)])
+  @@index([parentId])
 }
 
 model CommentLike {
@@ -160,6 +164,7 @@ model Bookmark {
 
   @@unique([userId, postId])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([postId])
 }
 
 model PasswordResetToken {

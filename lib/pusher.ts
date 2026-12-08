@@ -1,23 +1,38 @@
 import PusherServer from "pusher"
 import PusherClient from "pusher-js"
 
+function isConfiguredEnv(value: string | undefined): value is string {
+    return Boolean(value && value.trim() !== "" && !value.trim().startsWith("your_"))
+}
+
+const pusherAppId = process.env.PUSHER_APP_ID
+const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY
+const pusherSecret = process.env.PUSHER_SECRET
+const pusherCluster = isConfiguredEnv(process.env.NEXT_PUBLIC_PUSHER_CLUSTER)
+    ? process.env.NEXT_PUBLIC_PUSHER_CLUSTER.trim()
+    : "us2"
+
 // Server-side Pusher instance
-export const pusherServer = (process.env.PUSHER_APP_ID && process.env.NEXT_PUBLIC_PUSHER_KEY && process.env.PUSHER_SECRET)
+export const pusherServer: PusherServer | null = (
+    isConfiguredEnv(pusherAppId) &&
+    isConfiguredEnv(pusherKey) &&
+    isConfiguredEnv(pusherSecret)
+)
     ? new PusherServer({
-        appId: process.env.PUSHER_APP_ID,
-        key: process.env.NEXT_PUBLIC_PUSHER_KEY,
-        secret: process.env.PUSHER_SECRET,
-        cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER || "us2",
+        appId: pusherAppId.trim(),
+        key: pusherKey.trim(),
+        secret: pusherSecret.trim(),
+        cluster: pusherCluster,
         useTLS: true,
-    }) 
-    : (null as unknown as PusherServer);
+    })
+    : null
 
 // Client-side Pusher instance
-export const pusherClient = (typeof window !== "undefined" && process.env.NEXT_PUBLIC_PUSHER_KEY)
-    ? new PusherClient(
-        process.env.NEXT_PUBLIC_PUSHER_KEY,
-        {
-            cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER || "us2",
-        }
-    )
-    : (null as unknown as PusherClient);
+export const pusherClient: PusherClient | null = (
+    typeof window !== "undefined" &&
+    isConfiguredEnv(pusherKey)
+)
+    ? new PusherClient(pusherKey.trim(), {
+        cluster: pusherCluster,
+    })
+    : null
