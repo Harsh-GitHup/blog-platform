@@ -76,4 +76,61 @@ describe('BlogSearch Component', () => {
 
     expect(pushMock).toHaveBeenCalledWith('/blog?');
   });
+
+  it('aborts in-flight fetch for "re" when "react" query starts and ignores AbortError', async () => {
+    const onResults = jest.fn();
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchCalls: Array<{ url: string; signal: AbortSignal; resolve: (v: Response) => void; reject: (e: unknown) => void }> = [];
+
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn((url: RequestInfo | URL, init?: RequestInit) => {
+      return new Promise<Response>((resolve, reject) => {
+        const signal = init?.signal as AbortSignal;
+        const entry = { url: String(url), signal, resolve, reject };
+        signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+        fetchCalls.push(entry);
+      });
+    }) as typeof fetch;
+
+    try {
+      render(<BlogSearch categories={categories} onResults={onResults} />);
+      const input = screen.getByPlaceholderText('Search articles');
+
+      fireEvent.change(input, { target: { value: 're' } });
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+
+      expect(fetchCalls).toHaveLength(1);
+      expect(fetchCalls[0].url).toBe('/api/posts?q=re');
+      expect(fetchCalls[0].signal.aborted).toBe(false);
+
+      fireEvent.change(input, { target: { value: 'react' } });
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+
+      // Previous "re" request must be cancelled via AbortController cleanup
+      expect(fetchCalls[0].signal.aborted).toBe(true);
+      expect(fetchCalls).toHaveLength(2);
+      expect(fetchCalls[1].url).toBe('/api/posts?q=react');
+
+      await act(async () => {
+        fetchCalls[1].resolve({
+          ok: true,
+          json: async () => ({ posts: [{ id: 'p-react', title: 'React Guide' }] }),
+        } as unknown as Response);
+        await Promise.resolve();
+      });
+
+      expect(onResults).toHaveBeenCalledTimes(1);
+      expect(onResults).toHaveBeenCalledWith([{ id: 'p-react', title: 'React Guide' }]);
+      expect(consoleErrorSpy).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = originalFetch;
+      consoleErrorSpy.mockRestore();
+    }
+  });
 });
