@@ -41,6 +41,9 @@ jest.mock("@/lib/db", () => ({
             update: jest.fn(),
             updateMany: jest.fn(),
         },
+        user: {
+            findUnique: jest.fn(),
+        },
         bookmark: {
             findUnique: jest.fn(),
             create: jest.fn(),
@@ -50,28 +53,34 @@ jest.mock("@/lib/db", () => ({
             findFirst: jest.fn(),
             create: jest.fn(),
             delete: jest.fn(),
+            count: jest.fn(),
         },
         comment: {
+            findUnique: jest.fn(),
             create: jest.fn(),
         },
         commentLike: {
             findFirst: jest.fn(),
             create: jest.fn(),
             delete: jest.fn(),
+            count: jest.fn(),
         },
     },
 }))
 
 const mockSession = getServerSession as jest.Mock
 const mockRevalidatePath = revalidatePath as jest.Mock
-const mockPusherTrigger = pusherServer.trigger as jest.Mock
+const mockPusherTrigger = pusherServer!.trigger as jest.Mock
 const mockPostFindUnique = db.post.findUnique as jest.Mock
 const mockPostFindMany = db.post.findMany as jest.Mock
 const mockPostUpdate = db.post.update as jest.Mock
 const mockPostUpdateMany = db.post.updateMany as jest.Mock
 const mockLikeFindFirst = db.like.findFirst as jest.Mock
+const mockLikeCount = db.like.count as jest.Mock
+const mockCommentFindUnique = db.comment.findUnique as jest.Mock
 const mockCommentCreate = db.comment.create as jest.Mock
 const mockCommentLikeFindFirst = db.commentLike.findFirst as jest.Mock
+const mockCommentLikeCount = db.commentLike.count as jest.Mock
 const mockBookmarkFindUnique = db.bookmark.findUnique as jest.Mock
 
 const AUTHOR_ID = "507f1f77bcf86cd799439011"
@@ -327,6 +336,7 @@ describe("Post Scheduling & Visibility Rules", () => {
             mockSession.mockResolvedValue({
                 user: { id: AUTHOR_ID, role: "ADMIN", username: "admin" },
             })
+            ;(db.user.findUnique as jest.Mock).mockResolvedValue({ role: "ADMIN" })
             mockPostFindMany.mockResolvedValue([
                 { id: POST_ID, slug: "admin-due-post", author: { username: "bob" } },
             ])
@@ -383,13 +393,13 @@ describe("Post Scheduling & Visibility Rules", () => {
                 scheduledPublishAt: null,
             })
 
-            const likeRes = await likePost(POST_ID, "sess-1")
+            const likeRes = await likePost(POST_ID)
             expect(likeRes).toEqual({ success: false, error: "Post not found or unavailable" })
 
-            const commentRes = await addComment(POST_ID, "Nice!", "sess-1")
+            const commentRes = await addComment(POST_ID, "Nice!")
             expect(commentRes).toEqual({ success: false, error: "Post not found or unavailable" })
 
-            const commentLikeRes = await likeComment("comment-1", POST_ID, "sess-1")
+            const commentLikeRes = await likeComment("comment-1", POST_ID)
             expect(commentLikeRes).toEqual({
                 success: false,
                 error: "Post not found or unavailable",
@@ -401,7 +411,7 @@ describe("Post Scheduling & Visibility Rules", () => {
             expect(mockPusherTrigger).not.toHaveBeenCalled()
         })
 
-        it("allows likePost when post is PUBLISHED and due", async () => {
+        it("allows likePost when post is PUBLISHED and due without leaking sessionId", async () => {
             mockSession.mockResolvedValue({ user: { id: OTHER_USER_ID } })
             mockPostFindUnique.mockResolvedValue({
                 id: POST_ID,
@@ -410,16 +420,17 @@ describe("Post Scheduling & Visibility Rules", () => {
                 scheduledPublishAt: new Date(Date.now() - 60_000),
             })
             mockLikeFindFirst.mockResolvedValue({ id: "like-1" })
+            mockLikeCount.mockResolvedValue(4)
 
-            const result = await likePost(POST_ID, "sess-1")
+            const result = await likePost(POST_ID)
 
-            expect(result).toEqual({ success: true, action: "unlike" })
+            expect(result).toEqual({ success: true, action: "unlike", likesCount: 4 })
             expect(mockLikeFindFirst).toHaveBeenCalledWith({
-                where: { postId: POST_ID, sessionId: "sess-1" },
+                where: { postId: POST_ID, sessionId: `user:${OTHER_USER_ID}` },
             })
             expect(mockPusherTrigger).toHaveBeenCalledWith(`post-${POST_ID}`, "like-update", {
                 action: "unlike",
-                sessionId: "sess-1",
+                likesCount: 4,
             })
         })
     })

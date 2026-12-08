@@ -1,6 +1,8 @@
-import { PrismaClient } from '@prisma/client'
+/** @jest-environment node */
 
-const prisma = new PrismaClient()
+import { createBoundedPrismaClient } from "../../helpers/prisma-db-test"
+
+const prisma = createBoundedPrismaClient()
 
 describe('Database Comment Operations', () => {
   afterAll(async () => {
@@ -29,7 +31,7 @@ describe('Database Comment Operations', () => {
     })
 
     expect(Array.isArray(posts)).toBe(true)
-    
+
     if (posts.length > 0) {
       expect(posts[0]).toHaveProperty('comments')
       expect(Array.isArray(posts[0].comments)).toBe(true)

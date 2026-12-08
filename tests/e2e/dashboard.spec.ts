@@ -5,16 +5,16 @@ test.describe('Dashboard Authentication & Access', () => {
     // Attempting to access any username's dashboard directly
     await page.goto('/randomuser', { timeout: 60000 });
     
-    // In this app, unauthenticated users are redirected to the homepage by the [username] catch-all
-    await expect(page).toHaveURL('http://localhost:3000/', { timeout: 30000 });
+    // Unauthenticated users are redirected to /login
+    await expect(page).toHaveURL('http://localhost:3000/login', { timeout: 30000 });
     await expect(page.locator('h1').first()).toBeVisible();
   });
 
   test('unauthenticated users should not access settings', async ({ page }) => {
     await page.goto('/randomuser/settings', { timeout: 60000 });
     
-    // In this app, unauthenticated users are redirected to the homepage by the [username] catch-all
-    await expect(page).toHaveURL('http://localhost:3000/', { timeout: 30000 });
+    // Unauthenticated users are redirected to /login
+    await expect(page).toHaveURL('http://localhost:3000/login', { timeout: 30000 });
     await expect(page.locator('h1').first()).toBeVisible();
   });
 });

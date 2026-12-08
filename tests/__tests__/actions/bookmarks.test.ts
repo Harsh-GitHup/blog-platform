@@ -43,6 +43,8 @@ jest.mock("@/lib/db", () => ({
     },
 }))
 
+const VALID_POST_ID = "507f1f77bcf86cd799439021"
+
 describe("Bookmark Server Actions", () => {
     beforeEach(() => {
         jest.clearAllMocks()
@@ -75,12 +77,12 @@ describe("Bookmark Server Actions", () => {
                 user: { id: "user-1", username: "janedoe" },
             })
             ;(db.post.findUnique as jest.Mock).mockResolvedValue({
-                id: "post-1",
+                id: VALID_POST_ID,
                 slug: "draft-post",
                 status: "DRAFT",
             })
 
-            const res = await toggleBookmark("post-1")
+            const res = await toggleBookmark(VALID_POST_ID)
 
             expect(res).toEqual({
                 success: false,
@@ -95,20 +97,20 @@ describe("Bookmark Server Actions", () => {
                 user: { id: "user-1", username: "janedoe" },
             })
             ;(db.post.findUnique as jest.Mock).mockResolvedValue({
-                id: "post-1",
+                id: VALID_POST_ID,
                 slug: "hello-world",
                 status: "PUBLISHED",
             })
             ;(db.bookmark.deleteMany as jest.Mock).mockResolvedValue({ count: 0 })
             ;(db.bookmark.create as jest.Mock).mockResolvedValue({ id: "bm-1" })
 
-            const res = await toggleBookmark("post-1")
+            const res = await toggleBookmark(VALID_POST_ID)
 
             expect(db.bookmark.deleteMany).toHaveBeenCalledWith({
-                where: { userId: "user-1", postId: "post-1" },
+                where: { userId: "user-1", postId: VALID_POST_ID },
             })
             expect(db.bookmark.create).toHaveBeenCalledWith({
-                data: { userId: "user-1", postId: "post-1" },
+                data: { userId: "user-1", postId: VALID_POST_ID },
             })
             expect(revalidatePath).toHaveBeenCalledWith("/blog/hello-world")
             expect(revalidatePath).toHaveBeenCalledWith("/janedoe")
@@ -120,16 +122,16 @@ describe("Bookmark Server Actions", () => {
                 user: { id: "user-1", username: "janedoe" },
             })
             ;(db.post.findUnique as jest.Mock).mockResolvedValue({
-                id: "post-1",
+                id: VALID_POST_ID,
                 slug: "hello-world",
                 status: "PUBLISHED",
             })
             ;(db.bookmark.deleteMany as jest.Mock).mockResolvedValue({ count: 1 })
 
-            const res = await toggleBookmark("post-1")
+            const res = await toggleBookmark(VALID_POST_ID)
 
             expect(db.bookmark.deleteMany).toHaveBeenCalledWith({
-                where: { userId: "user-1", postId: "post-1" },
+                where: { userId: "user-1", postId: VALID_POST_ID },
             })
             expect(db.bookmark.create).not.toHaveBeenCalled()
             expect(revalidatePath).toHaveBeenCalledWith("/blog/hello-world")
@@ -142,14 +144,14 @@ describe("Bookmark Server Actions", () => {
                 user: { id: "user-1", username: "janedoe" },
             })
             ;(db.post.findUnique as jest.Mock).mockResolvedValue({
-                id: "post-1",
+                id: VALID_POST_ID,
                 slug: "hello-world",
                 status: "PUBLISHED",
             })
             ;(db.bookmark.deleteMany as jest.Mock).mockResolvedValue({ count: 0 })
             ;(db.bookmark.create as jest.Mock).mockRejectedValue({ code: "P2002" })
 
-            const res = await toggleBookmark("post-1")
+            const res = await toggleBookmark(VALID_POST_ID)
 
             expect(res).toEqual({ success: true, action: "saved" })
         })
@@ -174,14 +176,14 @@ describe("Bookmark Server Actions", () => {
                 user: { id: "user-1", username: "janedoe" },
             })
             ;(db.post.findUnique as jest.Mock).mockResolvedValue({
-                id: "post-1",
+                id: VALID_POST_ID,
                 slug: "hello-world",
                 status: "PUBLISHED",
             })
             ;(db.bookmark.deleteMany as jest.Mock).mockResolvedValue({ count: 0 })
             ;(db.bookmark.create as jest.Mock).mockRejectedValue(new Error("Write error"))
 
-            const res = await toggleBookmark("post-1")
+            const res = await toggleBookmark(VALID_POST_ID)
             consoleSpy.mockRestore()
 
             expect(res).toEqual({ success: false, error: "Failed to toggle bookmark" })
@@ -194,7 +196,7 @@ describe("Bookmark Server Actions", () => {
             })
             ;(db.post.findUnique as jest.Mock).mockRejectedValue(new Error("DB down"))
 
-            const res = await toggleBookmark("post-1")
+            const res = await toggleBookmark(VALID_POST_ID)
             consoleSpy.mockRestore()
 
             expect(res).toEqual({ success: false, error: "Failed to toggle bookmark" })
@@ -207,19 +209,19 @@ describe("Bookmark Server Actions", () => {
                 user: { id: "author-1", username: "janedoe" },
             })
             ;(db.post.findUnique as jest.Mock).mockResolvedValue({
-                id: "post-1",
+                id: VALID_POST_ID,
                 authorId: "author-1",
             })
             ;(db.comment.findMany as jest.Mock).mockResolvedValue([])
 
-            const res = await deletePost("post-1")
+            const res = await deletePost(VALID_POST_ID)
 
             expect(res).toEqual({ success: true })
             expect(db.bookmark.deleteMany).toHaveBeenCalledWith({
-                where: { postId: "post-1" },
+                where: { postId: VALID_POST_ID },
             })
             expect(db.post.delete).toHaveBeenCalledWith({
-                where: { id: "post-1" },
+                where: { id: VALID_POST_ID },
             })
         })
     })

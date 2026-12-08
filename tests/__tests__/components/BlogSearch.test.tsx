@@ -32,7 +32,7 @@ describe('BlogSearch Component', () => {
   it('renders search input and category buttons', () => {
     render(<BlogSearch categories={categories} />);
     
-    expect(screen.getByPlaceholderText('Search articles...')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search articles')).toBeInTheDocument();
     expect(screen.getByText('All')).toBeInTheDocument();
     expect(screen.getByText('Technology')).toBeInTheDocument();
     expect(screen.getByText('Lifestyle')).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('BlogSearch Component', () => {
   it('updates query and pushes to router after debounce', async () => {
     render(<BlogSearch categories={categories} />);
     
-    const input = screen.getByPlaceholderText('Search articles...');
+    const input = screen.getByPlaceholderText('Search articles');
     fireEvent.change(input, { target: { value: 'nextjs' } });
     
     expect(input).toHaveValue('nextjs');

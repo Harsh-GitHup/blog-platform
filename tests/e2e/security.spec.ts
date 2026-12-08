@@ -3,20 +3,20 @@ import { test, expect } from '@playwright/test';
 test.describe('Security & Authorization Flows', () => {
   
   test.describe('Protected Routes (Unauthenticated)', () => {
-    test('should redirect unauthenticated users away from /janedoe to home', async ({ page }) => {
+    test('should redirect unauthenticated users away from /janedoe to /login', async ({ page }) => {
       await page.goto('/janedoe');
-      // Next-Auth middleware/layout should redirect to home page
-      await expect(page).toHaveURL('http://localhost:3000/');
+      // Dashboard layout should redirect to /login
+      await expect(page).toHaveURL('http://localhost:3000/login');
     });
 
-    test('should redirect unauthenticated users away from /janedoe/settings to home', async ({ page }) => {
+    test('should redirect unauthenticated users away from /janedoe/settings to /login', async ({ page }) => {
       await page.goto('/janedoe/settings');
-      await expect(page).toHaveURL('http://localhost:3000/');
+      await expect(page).toHaveURL('http://localhost:3000/login');
     });
 
-    test('should redirect unauthenticated users away from new post creation to home', async ({ page }) => {
+    test('should redirect unauthenticated users away from new post creation to /login', async ({ page }) => {
       await page.goto('/janedoe/posts/new');
-      await expect(page).toHaveURL('http://localhost:3000/');
+      await expect(page).toHaveURL('http://localhost:3000/login');
     });
   });
 

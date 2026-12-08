@@ -33,6 +33,7 @@ const mockPostUpdate = db.post.update as jest.Mock
 const mockRevalidatePath = revalidatePath as jest.Mock
 
 const AUTHOR_ID = "507f1f77bcf86cd799439011"
+const POST_ID = "507f1f77bcf86cd799439021"
 
 describe("Post Actions Scheduling Integration", () => {
     beforeEach(() => {
@@ -108,20 +109,20 @@ describe("Post Actions Scheduling Integration", () => {
         const future = new Date(Date.now() + 3_600_000)
         mockSession.mockResolvedValue({ user: { id: AUTHOR_ID, username: "alice" } })
         mockPostFindUnique.mockResolvedValue({
-            id: "post-1",
+            id: POST_ID,
             authorId: AUTHOR_ID,
             status: PostStatus.PUBLISHED,
             publishedAt: new Date("2026-12-01T10:00:00Z"),
         })
-        mockPostUpdate.mockResolvedValue({ id: "post-1", slug: "post-slug" })
+        mockPostUpdate.mockResolvedValue({ id: POST_ID, slug: "post-slug" })
 
-        const resSchedule = await updatePost("post-1", {
+        const resSchedule = await updatePost(POST_ID, {
             status: PostStatus.SCHEDULED,
             scheduledPublishAt: future,
         })
         expect(resSchedule.success).toBe(true)
         expect(mockPostUpdate).toHaveBeenCalledWith({
-            where: { id: "post-1" },
+            where: { id: POST_ID },
             data: expect.objectContaining({
                 status: PostStatus.SCHEDULED,
                 publishedAt: null,
@@ -130,15 +131,69 @@ describe("Post Actions Scheduling Integration", () => {
         })
 
         mockPostUpdate.mockClear()
-        const resDraft = await updatePost("post-1", { status: PostStatus.DRAFT })
+        const resDraft = await updatePost(POST_ID, { status: PostStatus.DRAFT })
         expect(resDraft.success).toBe(true)
         expect(mockPostUpdate).toHaveBeenCalledWith({
-            where: { id: "post-1" },
+            where: { id: POST_ID },
             data: expect.objectContaining({
                 status: PostStatus.DRAFT,
                 publishedAt: null,
                 scheduledPublishAt: null,
             }),
         })
+    })
+
+    it("createPost derives authorId from session.user.id and sanitizes XSS in content", async () => {
+        mockSession.mockResolvedValue({ user: { id: AUTHOR_ID, username: "alice" } })
+        mockPostCreate.mockResolvedValue({ id: "post-2", slug: "safe-post" })
+
+        const res = await createPost({
+            title: "Safe Post",
+            slug: "safe-post",
+            content:
+                '<p>Hello <strong>world</strong></p><script>alert(1)</script><img src="x" onerror="alert(2)"><a href="javascript:alert(3)">bad</a><a href="https://example.com" target="_blank">good</a>',
+            authorId: "507f1f77bcf86cd799439999",
+            tagIds: [],
+        })
+
+        expect(res.success).toBe(true)
+        const createdData = mockPostCreate.mock.calls[0][0].data
+        expect(createdData.authorId).toBe(AUTHOR_ID)
+        expect(createdData.content).toContain("<p>Hello <strong>world</strong></p>")
+        expect(createdData.content).not.toContain("<script")
+        expect(createdData.content).not.toContain("alert(1)")
+        expect(createdData.content).not.toContain("onerror")
+        expect(createdData.content).not.toContain("javascript:")
+        expect(createdData.content).toContain('href="https://example.com"')
+        expect(createdData.content).toContain('rel="noopener noreferrer"')
+    })
+
+    it("updatePost allowlists editable fields, ignores mass-assignment keys, and sanitizes content", async () => {
+        mockSession.mockResolvedValue({ user: { id: AUTHOR_ID, username: "alice" } })
+        mockPostFindUnique.mockResolvedValue({
+            id: POST_ID,
+            authorId: AUTHOR_ID,
+            status: PostStatus.DRAFT,
+            publishedAt: null,
+        })
+        mockPostUpdate.mockResolvedValue({ id: POST_ID, slug: "updated-post" })
+
+        const res = await updatePost(POST_ID, {
+            title: "Updated Post",
+            content: '<h2>Heading</h2><iframe src="https://evil.test"></iframe><p onclick="xss()">Body</p>',
+            authorId: "507f1f77bcf86cd799439999",
+            views: 99999,
+            publishedAt: new Date("2020-01-01T00:00:00Z"),
+        } as unknown as Parameters<typeof updatePost>[1])
+
+        expect(res.success).toBe(true)
+        const updatedData = mockPostUpdate.mock.calls[0][0].data
+        expect(updatedData).not.toHaveProperty("authorId")
+        expect(updatedData).not.toHaveProperty("views")
+        expect(updatedData).not.toHaveProperty("publishedAt")
+        expect(updatedData.content).toContain("<h2>Heading</h2>")
+        expect(updatedData.content).toContain("<p>Body</p>")
+        expect(updatedData.content).not.toContain("<iframe")
+        expect(updatedData.content).not.toContain("onclick")
     })
 })

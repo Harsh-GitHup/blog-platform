@@ -5,7 +5,7 @@ test.describe("Reader Bookmarking System", () => {
         page,
     }) => {
         await page.goto("/janedoe?tab=saved", { timeout: 60000 })
-        await expect(page).toHaveURL("http://localhost:3000/", { timeout: 30000 })
+        await expect(page).toHaveURL("http://localhost:3000/login", { timeout: 30000 })
     })
 
     test("redirects guest clicking BookmarkButton on an article to /login", async ({
@@ -17,7 +17,7 @@ test.describe("Reader Bookmarking System", () => {
         test.skip(count === 0, "No published articles available in database")
 
         await articleLinks.first().click()
-        await expect(page).toHaveURL(/.*\/blog\/.+/)
+        await expect(page).toHaveURL(/.*\/blog\/.+/, { timeout: 60000 })
 
         const saveButton = page.getByRole("button", { name: /save post/i })
         await expect(saveButton).toBeVisible()
