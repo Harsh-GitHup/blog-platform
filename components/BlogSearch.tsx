@@ -4,63 +4,135 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useState, useEffect, useRef, useTransition } from "react"
 import { Input } from "@/components/ui/input"
 import { Search } from "lucide-react"
+import type { PostWithRelations } from "@/components/PostCard"
 
-interface SearchCategory {
+export interface SearchCategory {
     id: string
     name: string
 }
 
-export default function BlogSearch({ categories }: { categories: SearchCategory[] }) {
+interface BlogSearchProps {
+    categories: SearchCategory[]
+    onResults?: (posts: PostWithRelations[]) => void
+    onLoadingChange?: (loading: boolean) => void
+}
+
+export default function BlogSearch({
+    categories,
+    onResults,
+    onLoadingChange,
+}: BlogSearchProps) {
     const router = useRouter()
     const searchParams = useSearchParams()
     const urlQuery = searchParams.get("q") || ""
     const urlCategory = searchParams.get("category") || "all"
 
     const [query, setQuery] = useState(urlQuery)
+    const [activeQuery, setActiveQuery] = useState(urlQuery)
     const [categoryName, setCategoryName] = useState(urlCategory)
     const [, startTransition] = useTransition()
     const lastExternalQueryRef = useRef(urlQuery)
+    const shouldFetchRef = useRef(false)
 
     // Keep local input and category synchronized when navigation resets searchParams externally (e.g. clicking Explore).
     useEffect(() => {
         if (urlQuery !== lastExternalQueryRef.current) {
             lastExternalQueryRef.current = urlQuery
+            shouldFetchRef.current = Boolean(onResults)
             setQuery(urlQuery)
+            setActiveQuery(urlQuery)
         }
-        setCategoryName(urlCategory)
-    }, [urlQuery, urlCategory])
+        setCategoryName((prev) => {
+            if (prev !== urlCategory) {
+                shouldFetchRef.current = Boolean(onResults)
+            }
+            return urlCategory
+        })
+    }, [urlQuery, urlCategory, onResults])
 
-    const createQueryString = useCallback(
-        (name: string, value: string) => {
+    const buildSearchParams = useCallback(
+        (nextQuery: string, nextCategory: string) => {
             const params = new URLSearchParams(searchParams.toString())
-            if (value) {
-                params.set(name, value)
+            if (nextQuery) {
+                params.set("q", nextQuery)
             } else {
-                params.delete(name)
+                params.delete("q")
+            }
+            if (nextCategory && nextCategory !== "all") {
+                params.set("category", nextCategory)
+            } else {
+                params.delete("category")
             }
             return params.toString()
         },
         [searchParams]
     )
 
-    // Debounced search (only push when input differs from current URL query)
+    const syncUrl = useCallback(
+        (nextUrl: string) => {
+            if (onResults) {
+                if (typeof window !== "undefined") {
+                    window.history.replaceState(null, "", nextUrl)
+                }
+                return
+            }
+            startTransition(() => {
+                router.push(nextUrl)
+            })
+        },
+        [onResults, router]
+    )
+
+    // Debounced query update
     useEffect(() => {
-        if (query === urlQuery) return
+        if (query === urlQuery && query === activeQuery) return
 
         const timeoutId = setTimeout(() => {
             lastExternalQueryRef.current = query
-            startTransition(() => {
-                router.push(`/blog?${createQueryString("q", query)}`)
-            })
+            shouldFetchRef.current = Boolean(onResults)
+            setActiveQuery(query)
+            syncUrl(`/blog?${buildSearchParams(query, categoryName)}`)
         }, 500)
         return () => clearTimeout(timeoutId)
-    }, [query, urlQuery, router, createQueryString])
+    }, [query, activeQuery, urlQuery, categoryName, onResults, syncUrl, buildSearchParams])
+
+    // Fetch filtered posts with AbortController so stale responses never overwrite newer queries
+    useEffect(() => {
+        if (!onResults || !shouldFetchRef.current) return
+
+        const ctrl = new AbortController()
+        const params = new URLSearchParams()
+        if (activeQuery) params.set("q", activeQuery)
+        if (categoryName && categoryName !== "all") params.set("category", categoryName)
+
+        onLoadingChange?.(true)
+        fetch(`/api/posts?${params.toString()}`, { signal: ctrl.signal })
+            .then((res) => {
+                if (!res.ok) throw new Error("Failed to fetch articles")
+                return res.json()
+            })
+            .then((data) => {
+                onResults(Array.isArray(data.posts) ? data.posts : [])
+            })
+            .catch((error: unknown) => {
+                if (error instanceof Error && error.name === "AbortError") return
+                console.error("BLOG_SEARCH_ERROR:", error)
+            })
+            .finally(() => {
+                if (!ctrl.signal.aborted) {
+                    onLoadingChange?.(false)
+                }
+            })
+
+        return () => ctrl.abort()
+    }, [activeQuery, categoryName, onResults, onLoadingChange])
 
     const handleCategoryChange = (val: string) => {
+        shouldFetchRef.current = Boolean(onResults)
         setCategoryName(val)
-        startTransition(() => {
-            router.push(`/blog?${createQueryString("category", val !== 'all' ? val : '')}`)
-        })
+        lastExternalQueryRef.current = query
+        setActiveQuery(query)
+        syncUrl(`/blog?${buildSearchParams(query, val)}`)
     }
 
     return (

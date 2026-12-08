@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Prisma } from "@prisma/client"
 import { Clock, Eye } from "lucide-react"
 
-type PostWithRelations = Omit<
+export type PostWithRelations = Omit<
     Prisma.PostGetPayload<{
         include: {
             author: { select: { name: true; image: true } }

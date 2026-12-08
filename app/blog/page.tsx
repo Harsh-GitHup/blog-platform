@@ -1,8 +1,5 @@
 import { getPublishedPosts, getCategories } from "@/lib/actions/post.actions"
-import PostCard from "@/components/PostCard"
-import BlogSearch from "@/components/BlogSearch"
-import { Suspense } from "react"
-import { Skeleton } from "@/components/ui/skeleton"
+import BlogExplorer from "@/components/BlogExplorer"
 
 export const revalidate = 3600
 
@@ -35,34 +32,7 @@ export default async function BlogPage({
                 </p>
             </div>
 
-            <Suspense
-                fallback={
-                    <div className="w-full max-w-2xl mx-auto mb-10 space-y-4">
-                        <Skeleton className="h-11 w-full rounded-lg" />
-                        <div className="flex flex-wrap gap-2 justify-center">
-                            <Skeleton className="h-8 w-16 rounded-lg" />
-                            <Skeleton className="h-8 w-20 rounded-lg" />
-                            <Skeleton className="h-8 w-24 rounded-lg" />
-                        </div>
-                    </div>
-                }
-            >
-                <BlogSearch categories={categories} />
-            </Suspense>
-
-            {posts.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {posts.map((post, index) => (
-                        <div key={post.id} className="h-full">
-                            <PostCard post={post} priority={index < 2} />
-                        </div>
-                    ))}
-                </div>
-            ) : (
-                <div className="text-center py-16 border border-border rounded-xl bg-card text-muted-foreground">
-                    <p className="text-sm">No published articles found yet.</p>
-                </div>
-            )}
+            <BlogExplorer initialPosts={posts} categories={categories} />
         </div>
     )
 }
