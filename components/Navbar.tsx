@@ -10,6 +10,7 @@ import { ModeToggle } from "@/components/mode-toggle"
 import { Menu, X, ChevronRight, LogOut } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
+import { BrandLogo } from "@/components/BrandLogo"
 
 export default function Navbar() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -45,11 +46,10 @@ export default function Navbar() {
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
                 <Link
                     href="/"
-                    className="inline-flex items-center gap-2 font-heading text-xl font-medium tracking-tight text-foreground hover:opacity-80 transition-opacity"
+                    className="inline-flex items-center hover:opacity-85 transition-opacity"
                     onClick={closeMobileMenu}
                 >
-                    <span className="w-2 h-2 rounded-[2px] bg-primary" aria-hidden="true" />
-                    Blogify
+                    <BrandLogo />
                 </Link>
 
                 {/* Desktop Nav */}

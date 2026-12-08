@@ -2,6 +2,7 @@
 import Link from "next/link"
 import { Github, Twitter, Linkedin } from "lucide-react"
 import { FooterDashboardLink } from "./FooterDashboardLink"
+import { BrandLogo } from "@/components/BrandLogo"
 
 export default function Footer() {
     return (
@@ -11,10 +12,9 @@ export default function Footer() {
                     <div className="md:col-span-2 space-y-4">
                         <Link
                             href="/"
-                            className="inline-flex items-center gap-2 font-heading text-xl font-medium tracking-tight text-foreground"
+                            className="inline-flex items-center hover:opacity-85 transition-opacity"
                         >
-                            <span className="w-2 h-2 rounded-[2px] bg-primary" aria-hidden="true" />
-                            Blogify
+                            <BrandLogo />
                         </Link>
                         <p className="text-muted-foreground text-sm max-w-xs leading-relaxed">
                             Editorial publishing for essays, engineering notes, and guides on software and design.
