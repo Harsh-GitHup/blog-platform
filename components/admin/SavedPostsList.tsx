@@ -65,9 +65,9 @@ export default function SavedPostsList({
 
     if (bookmarks.length === 0) {
         return (
-            <div className="rounded-2xl border bg-card p-12 text-center flex flex-col items-center justify-center">
-                <div className="w-14 h-14 rounded-full bg-muted/60 flex items-center justify-center mb-4">
-                    <Bookmark className="w-7 h-7 text-muted-foreground" />
+            <div className="rounded-xl border border-border bg-card p-12 text-center flex flex-col items-center justify-center">
+                <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                    <Bookmark className="w-5 h-5 text-muted-foreground" />
                 </div>
                 <h2 className="text-xl font-semibold text-foreground mb-2">
                     No saved posts yet
@@ -75,12 +75,12 @@ export default function SavedPostsList({
                 <p className="text-sm text-muted-foreground max-w-md mb-6">
                     Bookmark articles while reading to keep a personal reading list right here in your dashboard.
                 </p>
-                <Link href="/blog">
-                    <Button className="gap-2">
+                <Button asChild className="gap-2">
+                    <Link href="/blog">
                         Explore Articles
-                        <ArrowRight className="w-4 h-4" />
-                    </Button>
-                </Link>
+                        <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+                    </Link>
+                </Button>
             </div>
         )
     }
@@ -95,10 +95,10 @@ export default function SavedPostsList({
                 return (
                     <article
                         key={item.id}
-                        className="rounded-2xl border bg-card p-6 flex flex-col justify-between gap-4 hover:shadow-md transition-shadow"
+                        className="rounded-xl border border-border bg-card p-6 flex flex-col justify-between gap-4 hover:border-foreground/25 transition-colors"
                     >
                         <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                                 <div className="flex items-center gap-2">
                                     {post.category && (
                                         <Badge variant="secondary" className="text-xs">
@@ -108,12 +108,12 @@ export default function SavedPostsList({
                                     <span>{displayDate}</span>
                                 </div>
                                 <span className="flex items-center gap-1">
-                                    <Clock className="w-3.5 h-3.5" />
+                                    <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
                                     {post.readingTime || 5} min
                                 </span>
                             </div>
 
-                            <h3 className="text-lg font-bold font-heading leading-snug">
+                            <h3 className="text-lg font-medium leading-snug">
                                 <Link
                                     href={`/blog/${post.slug}`}
                                     className="hover:text-primary transition-colors"
@@ -134,11 +134,9 @@ export default function SavedPostsList({
                                 By {post.author?.name || "Anonymous"}
                             </span>
                             <div className="flex items-center gap-2">
-                                <Link href={`/blog/${post.slug}`}>
-                                    <Button variant="ghost" size="sm">
-                                        Read
-                                    </Button>
-                                </Link>
+                                <Button variant="ghost" size="sm" asChild>
+                                    <Link href={`/blog/${post.slug}`}>Read</Link>
+                                </Button>
                                 <Button
                                     type="button"
                                     variant="outline"

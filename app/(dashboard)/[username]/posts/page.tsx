@@ -1,7 +1,7 @@
-// force HMR
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { redirect } from "next/navigation"
+import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -41,10 +41,10 @@ export default async function AdminPostsPage({
     const dir = resolvedSearchParams.dir || 'desc'
 
     if (!session) {
-        redirect("/")
+        redirect("/login")
     }
 
-    let orderBy: any = { createdAt: 'desc' }
+    let orderBy: Prisma.PostOrderByWithRelationInput = { createdAt: 'desc' }
     if (sort === 'title') {
         orderBy = { title: dir === 'asc' ? 'asc' : 'desc' }
     } else if (sort === 'status') {
@@ -53,98 +53,182 @@ export default async function AdminPostsPage({
         orderBy = { createdAt: dir === 'asc' ? 'asc' : 'desc' }
     }
 
-    // Fetch all posts ordered by creation date, filtered by current user
+    // Fetch all posts ordered by creation date, filtered by current user (never select password hash)
     const posts = await db.post.findMany({
         where: { authorId: session.user.id },
         orderBy,
-        include: { author: true }
+        select: {
+            id: true,
+            title: true,
+            slug: true,
+            status: true,
+            scheduledPublishAt: true,
+            createdAt: true,
+            author: { select: { name: true } },
+        },
     })
 
     return (
-        <div className="space-y-8 max-w-6xl mx-auto">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                    <Link href={`/${username}`}>
-                        <Button variant="ghost" size="icon" className="rounded-full">
-                            <ArrowLeft className="w-5 h-5" />
-                        </Button>
-                    </Link>
+        <div className="space-y-8 py-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
+                <div className="flex items-center gap-3">
+                    <Button variant="ghost" size="icon" asChild>
+                        <Link href={`/${username}`} aria-label="Back to dashboard">
+                            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+                        </Link>
+                    </Button>
                     <div>
-                        <h1 className="text-3xl font-bold font-heading">All Posts</h1>
-                        <p className="text-muted-foreground mt-1 text-sm">Manage, view, and delete your blog posts.</p>
+                        <h1 className="text-3xl font-heading font-medium tracking-tight text-foreground">All Posts</h1>
+                        <p className="text-muted-foreground mt-1 text-sm">Manage drafts, scheduled entries, and published articles.</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Link href={`/${username}/posts/new`}>
-                        <Button size="sm" className="gap-2">
-                            <Plus className="w-4 h-4" />
+                    <Button size="sm" asChild className="gap-2">
+                        <Link href={`/${username}/posts/new`}>
+                            <Plus className="w-4 h-4" strokeWidth={1.75} />
                             New Post
-                        </Button>
-                    </Link>
+                        </Link>
+                    </Button>
                 </div>
             </div>
 
-            <div className="rounded-2xl border bg-card overflow-hidden shadow-sm">
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
                 {posts.length > 0 ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left">
-                            <thead className="text-xs text-muted-foreground bg-muted/50 border-b border-border/50">
-                                <tr>
-                                    <SortHeader field="title" label="Title" currentSort={sort} currentDir={dir} username={username} />
-                                    <th className="px-6 py-4 font-medium">Author</th>
-                                    <SortHeader field="status" label="Status" currentSort={sort} currentDir={dir} username={username} />
-                                    <SortHeader field="createdAt" label="Date Created" currentSort={sort} currentDir={dir} username={username} />
-                                    <th className="px-6 py-4 font-medium text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/50">
-                                {posts.map((post) => (
-                                    <tr key={post.id} className="hover:bg-muted/30 transition-colors group/row">
-                                        <td className="px-6 py-4 font-medium text-foreground">
+                    <>
+                        <div className="md:hidden divide-y divide-border">
+                            <div className="px-4 py-2.5 bg-muted/50 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span className="font-medium">Sort:</span>
+                                {(['title', 'status', 'createdAt'] as const).map((field) => {
+                                    const label = field === 'createdAt' ? 'Date' : field === 'title' ? 'Title' : 'Status'
+                                    const isActive = sort === field
+                                    const nextDir = isActive && dir === 'asc' ? 'desc' : 'asc'
+                                    return (
+                                        <Link
+                                            key={field}
+                                            href={`/${username}/posts?sort=${field}&dir=${nextDir}`}
+                                            className={`px-2 py-1 rounded-md border transition-colors ${isActive ? 'border-primary/40 bg-background text-foreground font-medium' : 'border-transparent hover:text-foreground'}`}
+                                        >
+                                            {label}
+                                        </Link>
+                                    )
+                                })}
+                            </div>
+                            {posts.map((post) => (
+                                <div key={post.id} className="p-4 space-y-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <p className="font-medium text-foreground leading-snug break-words min-w-0">
                                             {post.title}
-                                        </td>
-                                        <td className="px-6 py-4 text-muted-foreground">
-                                            {post.author?.name || "Unknown"}
-                                        </td>
-                                        <td className="px-6 py-4">
+                                        </p>
+                                        <div className="shrink-0">
                                             <PostStatusBadge
                                                 status={post.status}
                                                 scheduledPublishAt={post.scheduledPublishAt}
                                             />
-                                        </td>
-                                        <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">
-                                            {formatDate(post.createdAt)}
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
-                                                <Link href={`/${username}/posts/${post.id}/edit`}>
-                                                    <Button variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:text-blue-500">
-                                                        <Pencil className="w-4 h-4" />
-                                                    </Button>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                        <span className="tabular-nums">{formatDate(post.createdAt)}</span>
+                                        <div className="flex items-center gap-1">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                asChild
+                                                className="text-muted-foreground hover:text-primary"
+                                            >
+                                                <Link href={`/${username}/posts/${post.id}/edit`} aria-label={`Edit ${post.title}`}>
+                                                    <Pencil className="w-4 h-4" strokeWidth={1.75} />
                                                 </Link>
-                                                <Link href={`/blog/${post.slug}`}>
-                                                    <Button variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:text-primary">
-                                                        <Eye className="w-4 h-4" />
-                                                    </Button>
-                                                </Link>
-                                                <DeletePostButton id={post.id} />
-                                            </div>
-                                        </td>
+                                            </Button>
+                                            {post.status === "PUBLISHED" && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    asChild
+                                                    className="text-muted-foreground hover:text-primary"
+                                                >
+                                                    <Link href={`/blog/${post.slug}`} aria-label={`View ${post.title}`}>
+                                                        <Eye className="w-4 h-4" strokeWidth={1.75} />
+                                                    </Link>
+                                                </Button>
+                                            )}
+                                            <DeletePostButton id={post.id} postTitle={post.title} />
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="hidden md:block overflow-x-auto">
+                            <table className="w-full text-sm text-left">
+                                <thead className="text-xs text-muted-foreground bg-muted/50 border-b border-border">
+                                    <tr>
+                                        <SortHeader field="title" label="Title" currentSort={sort} currentDir={dir} username={username} />
+                                        <th className="px-6 py-3 font-medium">Author</th>
+                                        <SortHeader field="status" label="Status" currentSort={sort} currentDir={dir} username={username} />
+                                        <SortHeader field="createdAt" label="Date Created" currentSort={sort} currentDir={dir} username={username} />
+                                        <th className="px-6 py-3 font-medium text-right">Actions</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                    {posts.map((post) => (
+                                        <tr key={post.id} className="hover:bg-muted/30 transition-colors group/row">
+                                            <td className="px-6 py-4 font-medium text-foreground">
+                                                {post.title}
+                                            </td>
+                                            <td className="px-6 py-4 text-muted-foreground">
+                                                {post.author?.name || "Unknown"}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <PostStatusBadge
+                                                    status={post.status}
+                                                    scheduledPublishAt={post.scheduledPublishAt}
+                                                />
+                                            </td>
+                                            <td className="px-6 py-4 text-muted-foreground tabular-nums whitespace-nowrap">
+                                                {formatDate(post.createdAt)}
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                <div className="flex items-center justify-end gap-1 sm:opacity-70 sm:group-hover/row:opacity-100 transition-opacity">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        asChild
+                                                        className="text-muted-foreground hover:text-primary"
+                                                    >
+                                                        <Link href={`/${username}/posts/${post.id}/edit`} aria-label={`Edit ${post.title}`}>
+                                                            <Pencil className="w-4 h-4" strokeWidth={1.75} />
+                                                        </Link>
+                                                    </Button>
+                                                    {post.status === "PUBLISHED" && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            asChild
+                                                            className="text-muted-foreground hover:text-primary"
+                                                        >
+                                                            <Link href={`/blog/${post.slug}`} aria-label={`View ${post.title}`}>
+                                                                <Eye className="w-4 h-4" strokeWidth={1.75} />
+                                                            </Link>
+                                                        </Button>
+                                                    )}
+                                                    <DeletePostButton id={post.id} postTitle={post.title} />
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 ) : (
                     <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center">
-                        <div className="w-16 h-16 bg-muted/50 rounded-full flex items-center justify-center mb-4">
-                            <Plus className="w-8 h-8 text-muted-foreground/50" />
+                        <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center mb-4">
+                            <Plus className="w-5 h-5 text-muted-foreground" strokeWidth={1.5} />
                         </div>
-                        <p className="text-lg font-medium text-foreground mb-1">No posts yet</p>
-                        <p className="text-sm">Get started by creating your first article!</p>
-                        <Link href={`/${username}/posts/new`} className="mt-6">
-                            <Button className="shadow-sm">Create New Post</Button>
-                        </Link>
+                        <p className="text-base font-medium text-foreground mb-1">No posts yet</p>
+                        <p className="text-sm">Create an article to start building your archive.</p>
+                        <Button asChild className="mt-6">
+                            <Link href={`/${username}/posts/new`}>Create New Post</Link>
+                        </Button>
                     </div>
                 )}
             </div>

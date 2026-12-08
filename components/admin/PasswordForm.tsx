@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label"
 
 const passwordSchema = z.object({
     currentPassword: z.string().min(1, "Current password is required"),
-    newPassword: z.string().min(6, "New password must be at least 6 characters"),
+    newPassword: z.string().min(8, "New password must be at least 8 characters").max(72, "Password must be at most 72 characters"),
     confirmPassword: z.string()
 }).refine((data) => data.newPassword === data.confirmPassword, {
     message: "Passwords do not match",
@@ -63,12 +63,14 @@ export function PasswordForm({ userId }: { userId: string }) {
                     <Input
                         id="currentPassword"
                         type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
                         {...form.register("currentPassword")}
                         placeholder="Enter current password"
-                        className="pr-10 tracking-wider"
+                        className="pr-10"
                     />
                     <button
                         type="button"
+                        aria-label={showPassword ? "Hide passwords" : "Show passwords"}
                         onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                     >
@@ -76,7 +78,7 @@ export function PasswordForm({ userId }: { userId: string }) {
                     </button>
                 </div>
                 {form.formState.errors.currentPassword?.message && (
-                    <p className="text-[13px] text-destructive mt-1.5">{String(form.formState.errors.currentPassword.message)}</p>
+                    <p className="text-xs text-destructive mt-1.5">{String(form.formState.errors.currentPassword.message)}</p>
                 )}
             </div>
 
@@ -85,12 +87,12 @@ export function PasswordForm({ userId }: { userId: string }) {
                 <Input
                     id="newPassword"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     {...form.register("newPassword")}
                     placeholder="Enter new password"
-                    className="tracking-wider"
                 />
                 {form.formState.errors.newPassword?.message && (
-                    <p className="text-[13px] text-destructive mt-1.5">{String(form.formState.errors.newPassword.message)}</p>
+                    <p className="text-xs text-destructive mt-1.5">{String(form.formState.errors.newPassword.message)}</p>
                 )}
             </div>
 
@@ -99,12 +101,12 @@ export function PasswordForm({ userId }: { userId: string }) {
                 <Input
                     id="confirmPassword"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     {...form.register("confirmPassword")}
                     placeholder="Confirm new password"
-                    className="tracking-wider"
                 />
                 {form.formState.errors.confirmPassword?.message && (
-                    <p className="text-[13px] text-destructive mt-1.5">{String(form.formState.errors.confirmPassword.message)}</p>
+                    <p className="text-xs text-destructive mt-1.5">{String(form.formState.errors.confirmPassword.message)}</p>
                 )}
             </div>
 

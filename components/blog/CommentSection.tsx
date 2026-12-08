@@ -1,24 +1,24 @@
- "use client"
+"use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { pusherClient } from "@/lib/pusher"
 import { addComment, likeComment } from "@/app/actions/post-interactions"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { formatDistanceToNow } from "date-fns"
-import { v4 as uuidv4 } from "uuid"
 import { Heart, Reply } from "lucide-react"
 import { cn } from "@/lib/utils"
-
-type CommentLikeData = { id: string; sessionId: string; userId: string | null }
+import toast from "react-hot-toast"
 
 export type CommentData = {
     id: string
     content: string
-    createdAt: Date
+    createdAt: Date | string
+    parentId?: string | null
     user: { name: string | null; image: string | null } | null
-    likes?: CommentLikeData[]
+    likesCount: number
+    isLiked?: boolean
     replies?: CommentData[]
 }
 
@@ -27,37 +27,66 @@ interface CommentSectionProps {
     initialComments: CommentData[]
 }
 
-function CommentItem({ 
-    comment, 
-    postId, 
-    sessionId, 
-    onReplySubmit 
-}: { 
-    comment: CommentData, 
-    postId: string, 
-    sessionId: string,
+function insertCommentIntoTree(list: CommentData[], incoming: CommentData): CommentData[] {
+    if (!incoming.parentId) {
+        if (list.some((c) => c.id === incoming.id)) return list
+        return [incoming, ...list]
+    }
+
+    const addReplyToTree = (commentsList: CommentData[]): CommentData[] =>
+        commentsList.map((c) => {
+            if (c.id === incoming.parentId) {
+                const replies = c.replies || []
+                if (replies.some((r) => r.id === incoming.id)) return c
+                return { ...c, replies: [...replies, incoming] }
+            }
+            if (c.replies && c.replies.length > 0) {
+                return { ...c, replies: addReplyToTree(c.replies) }
+            }
+            return c
+        })
+
+    return addReplyToTree(list)
+}
+
+function countComments(list: CommentData[]): number {
+    return list.reduce((acc, curr) => acc + 1 + (curr.replies ? countComments(curr.replies) : 0), 0)
+}
+
+function CommentItem({
+    comment,
+    postId,
+    onReplySubmit,
+    depth = 0,
+}: {
+    comment: CommentData
+    postId: string
     onReplySubmit: (parentId: string, content: string) => Promise<boolean>
+    depth?: number
 }) {
     const [isReplying, setIsReplying] = useState(false)
     const [replyContent, setReplyContent] = useState("")
     const [isSubmitting, setIsSubmitting] = useState(false)
-    const [likes, setLikes] = useState<CommentLikeData[]>(comment.likes || [])
-    
-    // Listen for likes specific to this comment
+    const [isLiking, setIsLiking] = useState(false)
+    const [likesCount, setLikesCount] = useState(comment.likesCount)
+    const [isLiked, setIsLiked] = useState(Boolean(comment.isLiked))
+
     useEffect(() => {
+        if (!pusherClient) return
+
         const channel = pusherClient.subscribe(`post-${postId}`)
-        const handleLikeUpdate = (data: { action: "like" | "unlike", commentId: string, sessionId: string }) => {
-            if (data.commentId === comment.id) {
-                if (data.action === "like") {
-                    setLikes(prev => [...prev, { id: "temp", sessionId: data.sessionId, userId: null }])
-                } else {
-                    setLikes(prev => prev.filter(l => l.sessionId !== data.sessionId))
-                }
+        const handleLikeUpdate = (data: {
+            action?: "like" | "unlike"
+            commentId: string
+            likesCount?: number
+        }) => {
+            if (data.commentId === comment.id && typeof data.likesCount === "number") {
+                setLikesCount(data.likesCount)
             }
         }
         channel.bind("comment-like-update", handleLikeUpdate)
         return () => {
-            channel.unbind("comment-like-update", handleLikeUpdate)
+            channel.unbind?.("comment-like-update", handleLikeUpdate)
         }
     }, [postId, comment.id])
 
@@ -73,60 +102,77 @@ function CommentItem({
     }
 
     const handleLike = async () => {
-        if (!sessionId) return
-        
-        // Optimistic update
-        const hasLiked = likes.some(l => l.sessionId === sessionId)
-        if (hasLiked) {
-            setLikes(prev => prev.filter(l => l.sessionId !== sessionId))
-        } else {
-            setLikes(prev => [...prev, { id: "temp", sessionId, userId: null }])
-        }
+        if (isLiking) return
 
-        await likeComment(comment.id, postId, sessionId)
+        setIsLiking(true)
+        const previousLiked = isLiked
+        const previousCount = likesCount
+        setIsLiked(!previousLiked)
+        setLikesCount((prev) => (previousLiked ? Math.max(0, prev - 1) : prev + 1))
+
+        try {
+            const result = await likeComment(comment.id, postId)
+            if (!result.success) {
+                setIsLiked(previousLiked)
+                setLikesCount(previousCount)
+                toast.error(result.error || "Unable to like comment")
+            } else if (typeof result.likesCount === "number") {
+                setLikesCount(result.likesCount)
+            }
+        } catch {
+            setIsLiked(previousLiked)
+            setLikesCount(previousCount)
+            toast.error("Unable to like comment")
+        } finally {
+            setIsLiking(false)
+        }
     }
 
-    const hasLiked = likes.some(l => l.sessionId === sessionId)
-    const displayName = comment.user ? (comment.user.name || "Registered User") : "Anonymous User"
+    const displayName = comment.user ? comment.user.name || "Registered User" : "Anonymous User"
 
     return (
         <div className="flex flex-col gap-3">
-            <div className="flex gap-4 p-4 rounded-lg bg-card border shadow-sm">
-                <Avatar className="h-10 w-10">
+            <div className="flex gap-3 sm:gap-4 p-4 rounded-xl bg-card border border-border">
+                <Avatar className="h-9 w-9 shrink-0">
                     <AvatarImage src={comment.user?.image || ""} />
                     <AvatarFallback>
                         {displayName.charAt(0).toUpperCase()}
                     </AvatarFallback>
                 </Avatar>
-                <div className="flex-1 space-y-1">
-                    <div className="flex items-center justify-between">
-                        <p className="text-sm font-bold text-foreground">
+                <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-foreground break-words">
                             {displayName}
                         </p>
                         <p className="text-xs text-muted-foreground">
                             {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
                         </p>
                     </div>
-                    <p className="text-sm text-foreground/90 whitespace-pre-wrap pt-2">
+                    <p className="text-sm text-foreground/90 whitespace-pre-wrap break-words pt-1.5 leading-relaxed">
                         {comment.content}
                     </p>
-                    
+
                     <div className="flex items-center gap-4 pt-3">
-                        <button 
+                        <button
+                            type="button"
                             onClick={handleLike}
+                            disabled={isLiking}
+                            aria-pressed={isLiked}
+                            aria-label={`${isLiked ? "Unlike" : "Like"} comment (${likesCount})`}
                             className={cn(
-                                "flex items-center gap-1.5 text-xs font-medium transition-colors hover:text-primary",
-                                hasLiked ? "text-primary" : "text-muted-foreground"
+                                "inline-flex items-center gap-1.5 text-xs font-medium tabular-nums transition-colors hover:text-primary",
+                                isLiked ? "text-primary" : "text-muted-foreground"
                             )}
                         >
-                            <Heart className={cn("h-4 w-4", hasLiked && "fill-current")} />
-                            {likes.length}
+                            <Heart className={cn("h-4 w-4", isLiked && "fill-current")} strokeWidth={1.75} />
+                            {likesCount}
                         </button>
-                        <button 
+                        <button
+                            type="button"
                             onClick={() => setIsReplying(!isReplying)}
-                            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
                         >
-                            <Reply className="h-4 w-4" />
+                            <Reply className="h-4 w-4" strokeWidth={1.75} />
                             Reply
                         </button>
                     </div>
@@ -134,9 +180,10 @@ function CommentItem({
             </div>
 
             {isReplying && (
-                <div className="pl-14 pr-4">
+                <div className="pl-6 sm:pl-14 pr-2 sm:pr-4">
                     <div className="flex gap-3">
                         <Textarea
+                            aria-label="Write a reply"
                             placeholder="Write a reply..."
                             value={replyContent}
                             onChange={(e) => setReplyContent(e.target.value)}
@@ -144,7 +191,9 @@ function CommentItem({
                         />
                     </div>
                     <div className="flex justify-end gap-2 mt-2">
-                        <Button variant="ghost" size="sm" onClick={() => setIsReplying(false)}>Cancel</Button>
+                        <Button variant="ghost" size="sm" onClick={() => setIsReplying(false)}>
+                            Cancel
+                        </Button>
                         <Button size="sm" onClick={handleReply} disabled={isSubmitting || !replyContent.trim()}>
                             {isSubmitting ? "Replying..." : "Reply"}
                         </Button>
@@ -152,16 +201,22 @@ function CommentItem({
                 </div>
             )}
 
-            {/* Render Replies */}
             {comment.replies && comment.replies.length > 0 && (
-                <div className="pl-6 md:pl-12 border-l-2 border-muted ml-6 space-y-4 mt-2">
-                    {comment.replies.map(reply => (
-                        <CommentItem 
-                            key={reply.id} 
-                            comment={reply} 
-                            postId={postId} 
-                            sessionId={sessionId} 
-                            onReplySubmit={onReplySubmit} 
+                <div
+                    className={cn(
+                        "border-l-2 border-muted space-y-4 mt-2",
+                        depth < 3
+                            ? "pl-3 sm:pl-6 md:pl-10 ml-2 sm:ml-6"
+                            : "pl-2 sm:pl-3 ml-1 sm:ml-2"
+                    )}
+                >
+                    {comment.replies.map((reply) => (
+                        <CommentItem
+                            key={reply.id}
+                            comment={reply}
+                            postId={postId}
+                            onReplySubmit={onReplySubmit}
+                            depth={depth + 1}
                         />
                     ))}
                 </div>
@@ -174,84 +229,68 @@ export default function CommentSection({ postId, initialComments }: CommentSecti
     const [comments, setComments] = useState<CommentData[]>(initialComments)
     const [newComment, setNewComment] = useState("")
     const [isLoading, setIsLoading] = useState(false)
-    const [sessionId, setSessionId] = useState<string>("")
+
+    const appendComment = useCallback((incoming: CommentData) => {
+        setComments((prev) => insertCommentIntoTree(prev, incoming))
+    }, [])
 
     useEffect(() => {
-        // Initialize or retrieve anonymous session ID
-        let id = localStorage.getItem("anon_session_id")
-        if (!id) {
-            id = uuidv4()
-            localStorage.setItem("anon_session_id", id)
-        }
-        setSessionId(id)
+        if (!pusherClient) return
 
-        // Subscribe to Pusher
         const channel = pusherClient.subscribe(`post-${postId}`)
-        
-        const handleNewComment = (comment: CommentData) => {
-            setComments((prev) => {
-                // If it's a top-level comment
-                if (!('parentId' in comment) || !(comment as any).parentId) {
-                    if (prev.some(c => c.id === comment.id)) return prev
-                    return [comment, ...prev]
-                }
-                
-                // It's a reply. Find the parent recursively and append it.
-                const parentId = (comment as any).parentId
-                
-                const addReplyToTree = (commentsList: CommentData[]): CommentData[] => {
-                    return commentsList.map(c => {
-                        if (c.id === parentId) {
-                            const replies = c.replies || []
-                            if (replies.some(r => r.id === comment.id)) return c
-                            return { ...c, replies: [...replies, comment] }
-                        }
-                        if (c.replies && c.replies.length > 0) {
-                            return { ...c, replies: addReplyToTree(c.replies) }
-                        }
-                        return c
-                    })
-                }
-                
-                return addReplyToTree(prev)
-            })
-        }
-
-        channel.bind("new-comment", handleNewComment)
+        channel.bind("new-comment", appendComment)
 
         return () => {
-            channel.unbind("new-comment", handleNewComment)
-            pusherClient.unsubscribe(`post-${postId}`)
+            channel.unbind?.("new-comment", appendComment)
+            pusherClient?.unsubscribe(`post-${postId}`)
         }
-    }, [postId])
+    }, [postId, appendComment])
 
     const handleReplySubmit = async (parentId: string, content: string) => {
-        if (!sessionId) return false
-        const result = await addComment(postId, content, sessionId, parentId)
-        return result.success
+        try {
+            const result = await addComment(postId, content, parentId)
+            if (result.success && result.comment) {
+                appendComment(result.comment)
+                return true
+            }
+            toast.error(result.error || "Failed to post reply")
+            return false
+        } catch {
+            toast.error("Failed to post reply")
+            return false
+        }
     }
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        if (!newComment.trim() || !sessionId) return
+        if (!newComment.trim()) return
 
         setIsLoading(true)
 
-        const result = await addComment(postId, newComment, sessionId)
-
-        if (result.success && result.comment) {
-            setNewComment("")
+        try {
+            const result = await addComment(postId, newComment)
+            if (result.success && result.comment) {
+                appendComment(result.comment)
+                setNewComment("")
+            } else {
+                toast.error(result.error || "Failed to post comment")
+            }
+        } catch {
+            toast.error("Failed to post comment")
+        } finally {
+            setIsLoading(false)
         }
-
-        setIsLoading(false)
     }
 
     return (
         <div className="mt-12 w-full">
-            <h3 className="text-2xl font-bold mb-6">Comments ({comments.reduce((acc, curr) => acc + 1 + (curr.replies?.length || 0), 0)})</h3>
-            
+            <h2 className="font-heading text-2xl font-medium tracking-tight text-foreground mb-6">
+                Comments ({countComments(comments)})
+            </h2>
+
             <form onSubmit={handleSubmit} className="mb-8">
                 <Textarea
+                    aria-label="Write a comment"
                     placeholder="Share your thoughts..."
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}
@@ -266,14 +305,15 @@ export default function CommentSection({ postId, initialComments }: CommentSecti
 
             <div className="space-y-6">
                 {comments.length === 0 ? (
-                    <p className="text-muted-foreground text-center py-8">No comments yet. Be the first to share your thoughts!</p>
+                    <p className="text-muted-foreground text-center py-8">
+                        No comments yet. Be the first to share your thoughts!
+                    </p>
                 ) : (
                     comments.map((comment) => (
-                        <CommentItem 
-                            key={comment.id} 
-                            comment={comment} 
+                        <CommentItem
+                            key={comment.id}
+                            comment={comment}
                             postId={postId}
-                            sessionId={sessionId}
                             onReplySubmit={handleReplySubmit}
                         />
                     ))

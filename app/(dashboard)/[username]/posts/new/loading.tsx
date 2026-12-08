@@ -2,16 +2,16 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 export default function NewPostLoading() {
     return (
-        <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500">
-            <div className="flex items-center gap-4 border-b border-border/50 pb-6">
-                <Skeleton className="h-10 w-10 rounded-full" />
+        <div className="max-w-5xl mx-auto space-y-8 py-4">
+            <div className="flex items-center gap-3 border-b border-border pb-6">
+                <Skeleton className="h-9 w-9 rounded-md" />
                 <div>
                     <Skeleton className="h-8 w-32 mb-2" />
                     <Skeleton className="h-4 w-48" />
                 </div>
             </div>
 
-            <div className="bg-card rounded-2xl border border-border/50 p-6 md:p-8 shadow-sm space-y-6">
+            <div className="bg-card rounded-xl border border-border p-6 md:p-8 space-y-6">
                 <div className="space-y-2">
                     <Skeleton className="h-4 w-16" />
                     <Skeleton className="h-10 w-full" />

@@ -5,7 +5,7 @@ import { Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { pusherClient } from "@/lib/pusher"
 import { likePost } from "@/app/actions/post-interactions"
-import { v4 as uuidv4 } from "uuid"
+import toast from "react-hot-toast"
 
 interface LikeButtonProps {
     postId: string
@@ -17,56 +17,52 @@ export default function LikeButton({ postId, initialLikes, initialIsLiked }: Lik
     const [likes, setLikes] = useState(initialLikes)
     const [isLiked, setIsLiked] = useState(initialIsLiked)
     const [isLoading, setIsLoading] = useState(false)
-    const [sessionId, setSessionId] = useState<string>("")
 
     useEffect(() => {
-        // Initialize or retrieve anonymous session ID
-        let id = localStorage.getItem("anon_session_id")
-        if (!id) {
-            id = uuidv4()
-            localStorage.setItem("anon_session_id", id)
-        }
-        setSessionId(id)
+        if (!pusherClient) return
 
-        // Subscribe to Pusher
         const channel = pusherClient.subscribe(`post-${postId}`)
-        
-        channel.bind("like-update", (data: { action: "like" | "unlike", sessionId: string }) => {
-            // Only update counts for events triggered by other users
-            // Our own local state is already updated optimistically
-            if (data.sessionId !== id) {
-                if (data.action === "like") {
-                    setLikes((prev) => prev + 1)
-                } else if (data.action === "unlike") {
-                    setLikes((prev) => Math.max(0, prev - 1))
-                }
+        const handleLikeUpdate = (data: { action?: "like" | "unlike"; likesCount?: number }) => {
+            if (typeof data.likesCount === "number") {
+                setLikes(data.likesCount)
             }
-        })
+        }
+
+        channel.bind("like-update", handleLikeUpdate)
 
         return () => {
-            pusherClient.unsubscribe(`post-${postId}`)
+            channel.unbind?.("like-update", handleLikeUpdate)
+            pusherClient?.unsubscribe(`post-${postId}`)
         }
     }, [postId])
 
     const handleLike = async () => {
-        if (!sessionId) return
-        
+        if (isLoading) return
+
         setIsLoading(true)
-        
-        // Optimistic update
-        const action = isLiked ? "unlike" : "like"
-        setIsLiked(!isLiked)
+
+        const previousIsLiked = isLiked
+        const previousLikes = likes
+        const action = previousIsLiked ? "unlike" : "like"
+        setIsLiked(!previousIsLiked)
         setLikes((prev) => (action === "like" ? prev + 1 : Math.max(0, prev - 1)))
 
-        const result = await likePost(postId, sessionId)
-        
-        if (!result.success) {
-            // Revert on error
-            setIsLiked(isLiked)
-            setLikes((prev) => (action === "like" ? Math.max(0, prev - 1) : prev + 1))
+        try {
+            const result = await likePost(postId)
+            if (!result.success) {
+                setIsLiked(previousIsLiked)
+                setLikes(previousLikes)
+                toast.error(result.error || "Unable to update like right now")
+            } else if (typeof result.likesCount === "number") {
+                setLikes(result.likesCount)
+            }
+        } catch {
+            setIsLiked(previousIsLiked)
+            setLikes(previousLikes)
+            toast.error("Unable to update like right now")
+        } finally {
+            setIsLoading(false)
         }
-
-        setIsLoading(false)
     }
 
     return (
@@ -77,13 +73,13 @@ export default function LikeButton({ postId, initialLikes, initialIsLiked }: Lik
                 onClick={handleLike}
                 disabled={isLoading}
                 className={`flex items-center gap-2 transition-colors ${
-                    isLiked ? "bg-red-500 hover:bg-red-600 text-white border-transparent" : ""
+                    isLiked ? "bg-destructive hover:bg-destructive/90 text-destructive-foreground border-transparent" : ""
                 }`}
             >
-                <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+                <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} strokeWidth={1.75} />
                 <span>{isLiked ? "Liked" : "Like"}</span>
             </Button>
-            <span className="text-sm text-muted-foreground font-medium">
+            <span className="text-sm text-muted-foreground font-medium tabular-nums">
                 {likes} {likes === 1 ? "like" : "likes"}
             </span>
         </div>

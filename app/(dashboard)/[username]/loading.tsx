@@ -25,13 +25,13 @@ export default function DashboardLoading() {
             {/* Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="p-6 rounded-2xl border bg-card">
+                    <div key={i} className="p-5 rounded-xl border border-border bg-card">
                         <div className="flex items-start justify-between">
                             <div className="space-y-2">
                                 <Skeleton className="h-4 w-20" />
                                 <Skeleton className="h-8 w-16" />
                             </div>
-                            <Skeleton className="w-11 h-11 rounded-xl" />
+                            <Skeleton className="w-9 h-9 rounded-lg" />
                         </div>
                         <Skeleton className="h-3 w-28 mt-4" />
                     </div>
@@ -39,14 +39,14 @@ export default function DashboardLoading() {
             </div>
 
             {/* Recent Activity Table */}
-            <div className="rounded-2xl border bg-card overflow-hidden">
-                <div className="p-6 border-b border-border/50 flex items-center justify-between">
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="p-6 border-b border-border flex items-center justify-between">
                     <Skeleton className="h-6 w-32" />
                     <Skeleton className="h-4 w-16" />
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                        <thead className="text-xs text-muted-foreground bg-muted/50">
+                        <thead className="text-xs text-muted-foreground bg-muted/50 border-b border-border">
                             <tr>
                                 <th className="px-6 py-4"><Skeleton className="h-4 w-12" /></th>
                                 <th className="px-6 py-4"><Skeleton className="h-4 w-16" /></th>
@@ -54,7 +54,7 @@ export default function DashboardLoading() {
                                 <th className="px-6 py-4"><Skeleton className="h-4 w-10" /></th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-border/50">
+                        <tbody className="divide-y divide-border">
                             {[1, 2, 3].map((i) => (
                                 <tr key={i}>
                                     <td className="px-6 py-4"><Skeleton className="h-4 w-48" /></td>

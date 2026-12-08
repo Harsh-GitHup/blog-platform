@@ -14,12 +14,17 @@ export default async function DashboardLayout({
 
     // Check if user is logged in
     if (!session) {
-        redirect("/")
+        redirect("/login")
+    }
+
+    // OAuth users start with username = null until they complete onboarding
+    const userUsername = session.user.username
+    if (!userUsername) {
+        redirect("/onboarding")
     }
 
     // Smart redirect: If the URL username doesn't match the logged-in user's username, redirect them!
     // This perfectly handles old /admin bookmarks or callbacks.
-    const userUsername = session.user.username
     if (username !== userUsername) {
         redirect(`/${userUsername}`)
     }

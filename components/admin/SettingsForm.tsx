@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useSession } from "next-auth/react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -12,15 +13,15 @@ const UploadDropzone = dynamic(
     () => import("@/lib/uploadthing").then((mod) => mod.UploadDropzone),
     { ssr: false }
 )
-import Image from "next/image"
+import FallbackImage from "@/components/FallbackImage"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 const profileSchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters."),
-    username: z.string().min(5, "Username must be at least 5 characters").regex(/^[a-zA-Z0-9_]+$/, "Only letters, numbers, and underscores allowed"),
+    name: z.string().min(2, "Name must be at least 2 characters.").max(100, "Name must be at most 100 characters."),
+    username: z.string().min(5, "Username must be at least 5 characters").max(30, "Username must be at most 30 characters").regex(/^[a-zA-Z0-9_]+$/, "Only letters, numbers, and underscores allowed"),
     email: z.string().email("Invalid email address"),
     image: z.string().optional(),
 })
@@ -29,6 +30,7 @@ type ProfileFormValues = z.infer<typeof profileSchema>
 
 export function SettingsForm({ user }: { user: { id: string; name: string; image: string; username: string; email: string } }) {
     const router = useRouter()
+    const { update } = useSession()
     const [isLoading, setIsLoading] = useState(false)
 
     const form = useForm<ProfileFormValues>({
@@ -48,8 +50,15 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
         try {
             const res = await updateProfile(user.id, data)
             if (res.success) {
+                await update()
                 toast.success("Profile updated successfully")
-                router.refresh()
+                if (!user.username && data.username) {
+                    router.replace(`/${data.username.toLowerCase()}`)
+                } else if (data.username && data.username.toLowerCase() !== user.username.toLowerCase()) {
+                    router.replace(`/${data.username.toLowerCase()}/settings`)
+                } else {
+                    router.refresh()
+                }
             } else {
                 toast.error(res.error || "Failed to update profile")
             }
@@ -66,16 +75,39 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                 <Label htmlFor="image">Profile Picture</Label>
                 <div className="flex flex-col gap-4 mt-1.5">
                     {imageUrl && (
-                        <div className="relative w-24 h-24 rounded-full overflow-hidden border border-border">
-                            <Image src={imageUrl} alt="Profile" fill sizes="96px" className="object-cover" />
+                        <div className="flex items-center gap-4">
+                            <div className="relative w-24 h-24 rounded-full overflow-hidden border border-border">
+                                <FallbackImage
+                                    src={imageUrl}
+                                    alt="Profile"
+                                    fill
+                                    sizes="96px"
+                                    className="object-cover"
+                                    fallback={
+                                        <div className="w-full h-full bg-muted flex items-center justify-center text-xs text-muted-foreground">
+                                            No photo
+                                        </div>
+                                    }
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => form.setValue("image", "")}
+                                className="text-destructive hover:text-destructive"
+                            >
+                                Remove Image
+                            </Button>
                         </div>
                     )}
                     <div className="bg-card rounded-lg overflow-hidden border border-border">
                         <UploadDropzone
                             endpoint="imageUploader"
+                            className="ut-label:text-foreground ut-allowed-content:text-muted-foreground ut-upload-icon:text-muted-foreground ut-button:bg-primary ut-button:text-primary-foreground ut-button:ut-readying:bg-primary/50"
                             onClientUploadComplete={(res) => {
                                 if (res?.[0]) {
-                                    form.setValue("image", res[0].url)
+                                    form.setValue("image", res[0].ufsUrl)
                                     toast.success("Image uploaded")
                                 }
                             }}
@@ -95,7 +127,7 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                     placeholder="Enter your username"
                 />
                 {form.formState.errors.username && (
-                    <p className="text-[13px] text-destructive mt-1.5">{form.formState.errors.username.message}</p>
+                    <p className="text-xs text-destructive mt-1.5">{form.formState.errors.username.message}</p>
                 )}
             </div>
 
@@ -107,7 +139,7 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                     placeholder="Enter your name"
                 />
                 {form.formState.errors.name && (
-                    <p className="text-[13px] text-destructive mt-1.5">{form.formState.errors.name.message}</p>
+                    <p className="text-xs text-destructive mt-1.5">{form.formState.errors.name.message}</p>
                 )}
             </div>
 
@@ -120,7 +152,7 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                     placeholder="Enter your email"
                 />
                 {form.formState.errors.email && (
-                    <p className="text-[13px] text-destructive mt-1.5">{form.formState.errors.email.message}</p>
+                    <p className="text-xs text-destructive mt-1.5">{form.formState.errors.email.message}</p>
                 )}
             </div>
 

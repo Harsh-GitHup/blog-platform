@@ -72,7 +72,7 @@ export default function BookmarkButton({
                 isBookmarked ? "bg-primary hover:bg-primary/90 text-primary-foreground" : ""
             }`}
         >
-            <Bookmark className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`} />
+            <Bookmark className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`} strokeWidth={1.75} />
             <span>{isBookmarked ? "Saved" : "Save"}</span>
         </Button>
     )

@@ -16,27 +16,43 @@ export default async function SettingsPage() {
     const session = await getServerSession(authOptions)
 
     if (!session) {
-        redirect("/")
+        redirect("/login")
     }
 
     const user = await db.user.findUnique({
-        where: { id: session.user.id }
+        where: { id: session.user.id },
+        select: {
+            id: true,
+            name: true,
+            image: true,
+            username: true,
+            email: true,
+            role: true,
+        },
     })
 
     if (!user) {
         redirect("/login")
     }
 
+    const isAdmin = user.role === "ADMIN"
+
     return (
-        <Card className="w-full max-w-[600px] mx-auto mt-8 mb-20 p-6 sm:p-8 bg-background">
-            <div className="mb-8">
-                <h1 className="text-[26px] font-bold text-foreground tracking-tight mb-1">Settings</h1>
-                <p className="text-[13px] text-muted-foreground">Manage your account settings and preferences.</p>
+        <Card className="w-full max-w-xl mx-auto mt-6 mb-12 p-6 sm:p-8 shadow-none">
+            <div className="mb-8 border-b border-border pb-6">
+                <h1 className="font-heading text-2xl sm:text-3xl font-medium text-foreground tracking-tight mb-1">
+                    Settings
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                    {isAdmin
+                        ? "Manage your account profile, password, and storage."
+                        : "Manage your account profile and password."}
+                </p>
             </div>
-            
-            <div className="space-y-10">
+
+            <div className="space-y-8">
                 <section>
-                    <h2 className="text-[18px] font-bold text-foreground mb-6">Profile</h2>
+                    <h2 className="text-base font-medium text-foreground mb-4">Profile</h2>
                     <SettingsForm user={{
                         id: user.id,
                         name: user.name || "",
@@ -49,16 +65,20 @@ export default async function SettingsPage() {
                 <hr className="border-border" />
 
                 <section>
-                    <h2 className="text-[18px] font-bold text-foreground mb-6">Change Password</h2>
+                    <h2 className="text-base font-medium text-foreground mb-4">Change Password</h2>
                     <PasswordForm userId={user.id} />
                 </section>
 
-                <hr className="border-border" />
+                {isAdmin && (
+                    <>
+                        <hr className="border-border" />
 
-                <section>
-                    <h2 className="text-[18px] font-bold text-foreground mb-6">Database & Storage</h2>
-                    <CleanupButton />
-                </section>
+                        <section>
+                            <h2 className="text-base font-medium text-foreground mb-4">Database & Storage</h2>
+                            <CleanupButton />
+                        </section>
+                    </>
+                )}
             </div>
         </Card>
     )

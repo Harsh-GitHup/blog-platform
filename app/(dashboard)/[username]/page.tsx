@@ -28,7 +28,7 @@ export default async function AdminDashboard({
 
     // Check if user is logged in
     if (!session) {
-        redirect("/") // Send non-admins back to home
+        redirect("/login")
     }
 
     // Fetch user-specific statistics
@@ -119,7 +119,14 @@ export default async function AdminDashboard({
                     where: { authorId: session.user.id },
                     take: 5,
                     orderBy: { createdAt: 'desc' },
-                    include: { author: true }
+                    select: {
+                        id: true,
+                        title: true,
+                        status: true,
+                        scheduledPublishAt: true,
+                        createdAt: true,
+                        author: { select: { name: true } },
+                    },
                 }),
                 bookmarkCountQuery,
             ])
@@ -143,34 +150,36 @@ export default async function AdminDashboard({
             value: totalPosts,
             subtext: `${publishedPosts} published${scheduledPosts > 0 ? ` · ${scheduledPosts} scheduled` : ""}`,
             icon: FileText,
-            color: "text-blue-500",
-            bg: "bg-blue-50 dark:bg-blue-900/20",
         },
-        { title: "Total Likes", value: totalLikes, subtext: "On your posts", icon: Users, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-900/20" },
-        { title: "Total Views", value: totalViews, subtext: "Across all posts", icon: Eye, color: "text-violet-500", bg: "bg-violet-50 dark:bg-violet-900/20" },
-        { title: "Comments", value: totalComments, subtext: "User interactions", icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-900/20" },
+        { title: "Total Likes", value: totalLikes, subtext: "On your posts", icon: Users },
+        { title: "Total Views", value: totalViews, subtext: "Across all posts", icon: Eye },
+        { title: "Comments", value: totalComments, subtext: "User interactions", icon: MessageSquare },
     ]
 
     return (
-        <div className="space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-8 py-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
                 <div>
-                    <h1 className="text-3xl font-bold font-heading">Dashboard Overview</h1>
-                    <p className="text-muted-foreground mt-1 text-sm">Welcome back, {session.user.name || username}</p>
+                    <h1 className="text-3xl font-heading font-medium tracking-tight text-foreground">
+                        Dashboard Overview
+                    </h1>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                        Account overview for {session.user.name || username}
+                    </p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Link href={`/${username}/settings`}>
-                        <Button variant="outline" size="sm" className="gap-2">
+                    <Button variant="outline" size="sm" asChild className="gap-2">
+                        <Link href={`/${username}/settings`}>
                             <Settings className="w-4 h-4" />
                             Settings
-                        </Button>
-                    </Link>
-                    <Link href={`/${username}/posts/new`}>
-                        <Button size="sm" className="gap-2">
+                        </Link>
+                    </Button>
+                    <Button size="sm" asChild className="gap-2">
+                        <Link href={`/${username}/posts/new`}>
                             <Plus className="w-4 h-4" />
                             New Post
-                        </Button>
-                    </Link>
+                        </Link>
+                    </Button>
                 </div>
             </div>
 
@@ -178,15 +187,15 @@ export default async function AdminDashboard({
             <div
                 role="tablist"
                 aria-label="Dashboard sections"
-                className="inline-flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border/50"
+                className="inline-flex max-w-full flex-wrap items-center gap-1 p-1 rounded-lg bg-muted border border-border"
             >
                 <Link
                     href={`/${username}`}
                     role="tab"
                     aria-selected={activeTab === "overview"}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
                         activeTab === "overview"
-                            ? "bg-background text-foreground shadow-sm"
+                            ? "bg-card text-foreground border border-border"
                             : "text-muted-foreground hover:text-foreground"
                     }`}
                 >
@@ -196,16 +205,16 @@ export default async function AdminDashboard({
                     href={`/${username}?tab=saved`}
                     role="tab"
                     aria-selected={activeTab === "saved"}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
                         activeTab === "saved"
-                            ? "bg-background text-foreground shadow-sm"
+                            ? "bg-card text-foreground border border-border"
                             : "text-muted-foreground hover:text-foreground"
                     }`}
                 >
-                    <Bookmark className="w-4 h-4" />
+                    <Bookmark className="w-4 h-4" strokeWidth={1.75} />
                     <span>Saved Posts</span>
                     {savedCount > 0 && (
-                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                        <span className="text-xs px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-medium tabular-nums">
                             {savedCount}
                         </span>
                     )}
@@ -221,64 +230,87 @@ export default async function AdminDashboard({
                 {statCards.map((stat, index) => {
                     const Icon = stat.icon
                     return (
-                        <div key={index} className="p-6 rounded-2xl border bg-card hover:shadow-md transition-all">
+                        <div key={index} className="p-5 rounded-xl border border-border bg-card transition-colors">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-sm font-medium text-muted-foreground mb-1">{stat.title}</p>
-                                    <h3 className="text-3xl font-bold tracking-tight">{stat.value.toLocaleString()}</h3>
+                                    <h3 className="text-3xl font-medium tabular-nums tracking-tight text-foreground">{stat.value.toLocaleString()}</h3>
                                 </div>
-                                <div className={`p-3 rounded-xl ${stat.bg} ${stat.color}`}>
-                                    <Icon className="w-5 h-5" />
+                                <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
+                                    <Icon className="w-4 h-4" strokeWidth={1.75} />
                                 </div>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-4">{stat.subtext}</p>
+                            <p className="text-xs text-muted-foreground mt-4 tabular-nums">{stat.subtext}</p>
                         </div>
                     )
                 })}
             </div>
 
             {/* Recent Activity Table */}
-            <div className="rounded-2xl border bg-card overflow-hidden">
-                <div className="p-6 border-b border-border/50 flex items-center justify-between">
-                    <h2 className="text-lg font-semibold">Recent Posts</h2>
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="p-6 border-b border-border flex items-center justify-between">
+                    <h2 className="text-base font-medium text-foreground">Recent Posts</h2>
                     <Link href={`/${username}/posts`} className="text-sm text-primary hover:underline font-medium">
                         View all
                     </Link>
                 </div>
                 {recentPosts.length > 0 ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left">
-                            <thead className="text-xs text-muted-foreground bg-muted/50">
-                                <tr>
-                                    <th className="px-6 py-4 font-medium">Title</th>
-                                    <th className="px-6 py-4 font-medium">Author</th>
-                                    <th className="px-6 py-4 font-medium">Status</th>
-                                    <th className="px-6 py-4 font-medium">Date</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/50">
-                                {recentPosts.map((post) => (
-                                    <tr key={post.id} className="hover:bg-muted/30 transition-colors">
-                                        <td className="px-6 py-4 font-medium text-foreground">
+                    <>
+                        <div className="md:hidden divide-y divide-border">
+                            {recentPosts.map((post) => (
+                                <div key={post.id} className="p-4 space-y-2.5">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <p className="font-medium text-foreground leading-snug break-words min-w-0">
                                             {post.title}
-                                        </td>
-                                        <td className="px-6 py-4 text-muted-foreground">
-                                            {post.author?.name || "Unknown"}
-                                        </td>
-                                        <td className="px-6 py-4">
+                                        </p>
+                                        <div className="shrink-0">
                                             <PostStatusBadge
                                                 status={post.status}
                                                 scheduledPublishAt={post.scheduledPublishAt}
                                             />
-                                        </td>
-                                        <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">
-                                            {formatDate(post.createdAt)}
-                                        </td>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                        <span className="truncate">{post.author?.name || "Unknown"}</span>
+                                        <span className="tabular-nums shrink-0">{formatDate(post.createdAt)}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="hidden md:block overflow-x-auto">
+                            <table className="w-full text-sm text-left">
+                                <thead className="text-xs text-muted-foreground bg-muted/50 border-b border-border">
+                                    <tr>
+                                        <th className="px-6 py-3 font-medium">Title</th>
+                                        <th className="px-6 py-3 font-medium">Author</th>
+                                        <th className="px-6 py-3 font-medium">Status</th>
+                                        <th className="px-6 py-3 font-medium">Date</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                    {recentPosts.map((post) => (
+                                        <tr key={post.id} className="hover:bg-muted/30 transition-colors">
+                                            <td className="px-6 py-4 font-medium text-foreground">
+                                                {post.title}
+                                            </td>
+                                            <td className="px-6 py-4 text-muted-foreground">
+                                                {post.author?.name || "Unknown"}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <PostStatusBadge
+                                                    status={post.status}
+                                                    scheduledPublishAt={post.scheduledPublishAt}
+                                                />
+                                            </td>
+                                            <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">
+                                                {formatDate(post.createdAt)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 ) : (
                     <div className="p-8 text-center text-muted-foreground text-sm">
                         No recent posts found. Get started by creating your first article!

@@ -4,28 +4,28 @@ import { Plus } from "lucide-react"
 
 export default function AdminPostsLoading() {
     return (
-        <div className="space-y-6 animate-in fade-in duration-500">
-            <div className="flex justify-between items-center">
-                <div>
-                    <Skeleton className="h-8 w-40 mb-2" />
+        <div className="space-y-8 py-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
+                <div className="space-y-2">
+                    <Skeleton className="h-8 w-40" />
                     <Skeleton className="h-4 w-64" />
                 </div>
-                <Button disabled className="gap-2">
+                <Button disabled size="sm" className="gap-2">
                     <Plus className="w-4 h-4" />
                     New Post
                 </Button>
             </div>
 
-            <div className="border rounded-lg overflow-hidden bg-card">
+            <div className="border border-border rounded-xl overflow-hidden bg-card">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                        <thead className="text-xs uppercase bg-muted/50 border-b">
+                        <thead className="text-xs bg-muted/50 border-b border-border">
                             <tr>
-                                <th className="px-6 py-4 font-medium text-muted-foreground"><Skeleton className="h-4 w-16" /></th>
-                                <th className="px-6 py-4 font-medium text-muted-foreground"><Skeleton className="h-4 w-20" /></th>
-                                <th className="px-6 py-4 font-medium text-muted-foreground"><Skeleton className="h-4 w-16" /></th>
-                                <th className="px-6 py-4 font-medium text-muted-foreground"><Skeleton className="h-4 w-24" /></th>
-                                <th className="px-6 py-4 font-medium text-muted-foreground text-right"><Skeleton className="h-4 w-16 ml-auto" /></th>
+                                <th className="px-6 py-3 font-medium text-muted-foreground"><Skeleton className="h-4 w-16" /></th>
+                                <th className="px-6 py-3 font-medium text-muted-foreground"><Skeleton className="h-4 w-20" /></th>
+                                <th className="px-6 py-3 font-medium text-muted-foreground"><Skeleton className="h-4 w-16" /></th>
+                                <th className="px-6 py-3 font-medium text-muted-foreground"><Skeleton className="h-4 w-24" /></th>
+                                <th className="px-6 py-3 font-medium text-muted-foreground text-right"><Skeleton className="h-4 w-16 ml-auto" /></th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border">

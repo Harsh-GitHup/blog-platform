@@ -4,11 +4,14 @@ import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { notFound } from "next/navigation"
 import { formatDate } from "@/lib/utils"
-import Image from "next/image"
+import FallbackImage from "@/components/FallbackImage"
 import LikeButton from "@/components/blog/LikeButton"
 import BookmarkButton from "@/components/blog/BookmarkButton"
-import CommentSection from "@/components/blog/CommentSection"
+import CommentSection, { CommentData } from "@/components/blog/CommentSection"
 import ViewTracker from "@/components/blog/ViewTracker"
+import { isPostPubliclyVisible } from "@/app/actions/post-visibility"
+import { getReadOnlyInteractionActor } from "@/lib/interaction-session"
+import { sanitizePostContent } from "@/lib/sanitize"
 import { Eye } from "lucide-react"
 
 interface PostPageProps {
@@ -17,143 +20,184 @@ interface PostPageProps {
 
 export async function generateMetadata({ params }: PostPageProps) {
     const { slug } = await params
-    const post = await db.post.findUnique({ where: { slug } })
-    if (!post || post.status !== "PUBLISHED") return { title: "Post Not Found" }
-    return { title: post.title, description: post.excerpt }
+    try {
+        const post = await db.post.findUnique({
+            where: { slug },
+            select: { title: true, excerpt: true, status: true, scheduledPublishAt: true },
+        })
+        if (!isPostPubliclyVisible(post)) return { title: "Post Not Found" }
+        return { title: post!.title, description: post!.excerpt }
+    } catch {
+        return { title: "Post Not Found" }
+    }
 }
 
 export default async function PostPage({ params }: PostPageProps) {
     const { slug } = await params
     const post = await db.post.findUnique({
         where: { slug },
-        include: { 
-            author: true, 
-            category: true, 
+        include: {
+            author: { select: { name: true, image: true } },
+            category: true,
             tags: true,
             comments: {
-                orderBy: { createdAt: 'asc' },
-                include: {
+                orderBy: { createdAt: "asc" },
+                select: {
+                    id: true,
+                    content: true,
+                    createdAt: true,
+                    parentId: true,
                     user: { select: { name: true, image: true } },
-                    likes: true,
-                }
+                    likes: { select: { sessionId: true } },
+                },
             },
             _count: {
-                select: { likes: true }
-            }
-        }
+                select: { likes: true },
+            },
+        },
     })
 
     if (!post) notFound()
-    
+
     const session = await getServerSession(authOptions)
-    if (post.status !== "PUBLISHED") {
+    if (!isPostPubliclyVisible(post)) {
         if (!session || session.user.id !== post.authorId) {
             notFound()
         }
     }
 
-    const existingBookmark = session?.user?.id
-        ? await db.bookmark.findUnique({
-              where: {
-                  userId_postId: {
-                      userId: session.user.id,
-                      postId: post.id,
-                  },
-              },
-              select: { id: true },
-          })
-        : null
+    const viewerActor = await getReadOnlyInteractionActor()
 
-    // Build comment tree from flat list
-    const commentMap = new Map()
-    post.comments.forEach(c => {
-        commentMap.set(c.id, { ...c, replies: [] })
+    const [existingBookmark, existingLike] = await Promise.all([
+        session?.user?.id
+            ? db.bookmark.findUnique({
+                  where: {
+                      userId_postId: {
+                          userId: session.user.id,
+                          postId: post.id,
+                      },
+                  },
+                  select: { id: true },
+              })
+            : Promise.resolve(null),
+        viewerActor
+            ? db.like.findFirst({
+                  where: {
+                      postId: post.id,
+                      sessionId: viewerActor.sessionId,
+                  },
+                  select: { id: true },
+              })
+            : Promise.resolve(null),
+    ])
+
+    // Build client-safe comment tree without exposing sessionId or userId.
+    const commentMap = new Map<string, CommentData>()
+    post.comments.forEach((c) => {
+        commentMap.set(c.id, {
+            id: c.id,
+            content: c.content,
+            createdAt: c.createdAt,
+            parentId: c.parentId,
+            user: c.user,
+            likesCount: c.likes.length,
+            isLiked: Boolean(
+                viewerActor && c.likes.some((l) => l.sessionId === viewerActor.sessionId)
+            ),
+            replies: [],
+        })
     })
 
-    const rootComments: any[] = []
-    post.comments.forEach(c => {
+    const rootComments: CommentData[] = []
+    post.comments.forEach((c) => {
+        const node = commentMap.get(c.id)
+        if (!node) return
         if (c.parentId) {
             const parent = commentMap.get(c.parentId)
             if (parent) {
-                parent.replies.push(commentMap.get(c.id))
+                parent.replies = [...(parent.replies ?? []), node]
             } else {
-                rootComments.push(commentMap.get(c.id))
+                rootComments.push(node)
             }
         } else {
-            rootComments.push(commentMap.get(c.id))
+            rootComments.push(node)
         }
     })
 
-    rootComments.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    rootComments.sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
 
     return (
-        <article className="max-w-3xl mx-auto py-10">
-            <ViewTracker slug={post.slug} />
-            <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-6 border-b pb-8 border-border/50">
+        <article className="max-w-3xl mx-auto py-8">
+            {post.status === "PUBLISHED" && <ViewTracker slug={post.slug} />}
+            <header className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-border pb-8">
                 <div className="flex-1 md:pr-8">
                     {post.category && (
-                        <span className="inline-block font-semibold text-primary uppercase tracking-wider text-sm mb-3 bg-primary/10 px-3 py-1 rounded-full">
+                        <span className="inline-block text-xs font-medium text-primary mb-3 bg-primary/10 px-2.5 py-1 rounded-md">
                             {post.category.name}
                         </span>
                     )}
-                    <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-tight text-foreground tracking-tight">
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-medium leading-[1.12] tracking-[-0.02em] text-foreground">
                         {post.title}
                     </h1>
                 </div>
-                
+
                 <div className="flex flex-col items-start md:items-end gap-3 shrink-0">
                     <div className="flex items-center gap-3">
                         <div className="text-left md:text-right">
-                            <p className="text-base font-bold text-foreground">{post.author?.name || "Anonymous"}</p>
-                            <p className="text-xs text-muted-foreground">Author & Contributor</p>
+                            <p className="text-sm font-medium text-foreground">{post.author?.name || "Anonymous"}</p>
+                            <p className="text-xs text-muted-foreground">Author</p>
                         </div>
-                        <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-border shadow-sm bg-muted flex items-center justify-center">
-                            {post.author?.image ? (
-                                <Image
-                                    src={post.author.image}
-                                    alt={post.author?.name || "Author"}
-                                    fill
-                                    sizes="48px"
-                                    className="object-cover"
-                                />
-                            ) : (
-                                <span className="text-sm font-bold text-muted-foreground">
-                                    {(post.author?.name || "A")[0].toUpperCase()}
-                                </span>
-                            )}
+                        <div className="relative w-11 h-11 rounded-full overflow-hidden border border-border bg-muted flex items-center justify-center">
+                            <FallbackImage
+                                src={post.author?.image}
+                                alt={post.author?.name || "Author"}
+                                fill
+                                sizes="44px"
+                                className="object-cover"
+                                fallback={
+                                    <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">
+                                        {(post.author?.name || "A")[0].toUpperCase()}
+                                    </span>
+                                }
+                            />
                         </div>
                     </div>
-                    <div className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                        <span className="hidden md:inline-block w-8 h-[1px] bg-border"></span>
+                    <div className="text-xs font-medium text-muted-foreground flex flex-wrap items-center gap-2 tabular-nums">
+                        <span className="hidden md:inline-block w-6 h-px bg-border" aria-hidden="true" />
                         {formatDate(post.publishedAt || post.createdAt)}
-                        <span className="ml-3 flex items-center gap-1.5">
-                            <Eye className="w-4 h-4" />
+                        <span aria-hidden="true">·</span>
+                        <span>{post.readingTime || 5} min read</span>
+                        <span className="ml-2 inline-flex items-center gap-1.5">
+                            <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
                             {post.views} views
                         </span>
                     </div>
                 </div>
             </header>
 
-            <div className="relative aspect-video w-full rounded-2xl overflow-hidden mb-10 shadow-xl bg-muted/30">
-                {post.image ? (
-                    <Image
-                        src={post.image}
-                        alt={post.title}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 800px"
-                        className="object-cover"
-                        priority
-                    />
-                ) : (
-                    <div className="w-full h-full gradient-placeholder flex items-center justify-center text-muted-foreground">
-                        <span className="font-medium text-lg opacity-50">No Cover Image</span>
-                    </div>
-                )}
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden mb-10 border border-border bg-muted">
+                <FallbackImage
+                    src={post.image}
+                    alt={post.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 800px"
+                    className="object-cover"
+                    priority
+                    fallback={
+                        <div aria-hidden="true" className="w-full h-full editorial-placeholder flex items-center justify-center text-muted-foreground">
+                            <span className="font-heading text-3xl text-muted-foreground/70 select-none">
+                                {post.title[0]?.toUpperCase() || "B"}
+                            </span>
+                        </div>
+                    }
+                />
             </div>
 
             <div
-                className="prose prose-lg dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{ __html: post.content }}
+                className="prose prose-lg dark:prose-invert max-w-none break-words [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: sanitizePostContent(post.content) }}
             />
 
             <hr className="my-12" />
@@ -162,7 +206,7 @@ export default async function PostPage({ params }: PostPageProps) {
                 <LikeButton 
                     postId={post.id} 
                     initialLikes={post._count.likes} 
-                    initialIsLiked={false} 
+                    initialIsLiked={Boolean(existingLike)} 
                 />
                 <BookmarkButton
                     postId={post.id}
@@ -172,9 +216,9 @@ export default async function PostPage({ params }: PostPageProps) {
             </div>
 
             <section className="mb-12">
-                <h4 className="text-lg font-bold mb-4">About the Author</h4>
-                <p className="text-muted-foreground italic">
-                    {post.author.name} is a writer passionate about technology and sharing knowledge with the community.
+                <h2 className="text-base font-medium mb-2 text-foreground">About the Author</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                    {post.author.name || "The author"} writes about software, tooling, and technical architecture.
                 </p>
             </section>
             

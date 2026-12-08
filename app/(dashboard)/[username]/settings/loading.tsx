@@ -3,8 +3,8 @@ import { Card } from "@/components/ui/card"
 
 export default function SettingsLoading() {
     return (
-        <Card className="w-full max-w-[600px] mx-auto mt-8 mb-20 p-6 sm:p-8 bg-background animate-in fade-in duration-500">
-            <div className="mb-8">
+        <Card className="w-full max-w-xl mx-auto mt-6 mb-12 p-6 sm:p-8 shadow-none">
+            <div className="mb-8 border-b border-border pb-6">
                 <Skeleton className="h-8 w-32 mb-2" />
                 <Skeleton className="h-4 w-64" />
             </div>

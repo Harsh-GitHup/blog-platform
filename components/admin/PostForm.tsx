@@ -1,7 +1,8 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import dynamic from "next/dynamic"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -17,9 +18,13 @@ import {
     toDateTimeLocalValue,
 } from "@/lib/utils"
 import toast from "react-hot-toast"
-import { UploadDropzone } from "@/lib/uploadthing"
-import Image from "next/image"
+import FallbackImage from "@/components/FallbackImage"
 import Editor from "@/components/Editor"
+
+const UploadDropzone = dynamic(
+    () => import("@/lib/uploadthing").then((mod) => mod.UploadDropzone),
+    { ssr: false }
+)
 
 const postSchema = z.object({
     title: z.string().min(3, "Title must be at least 3 characters."),
@@ -64,6 +69,17 @@ export function PostForm({
         toDateTimeLocalValue(initialData?.scheduledPublishAt)
     )
     const [showCancelModal, setShowCancelModal] = useState(false)
+
+    useEffect(() => {
+        if (!showCancelModal || isLoading) return
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setShowCancelModal(false)
+            }
+        }
+        window.addEventListener("keydown", handleKeyDown)
+        return () => window.removeEventListener("keydown", handleKeyDown)
+    }, [showCancelModal, isLoading])
 
     function selectSubmitAction(action: PostSubmitAction) {
         submitActionRef.current = action
@@ -154,14 +170,14 @@ export function PostForm({
                         <Label htmlFor="title">Post Title</Label>
                         <Input
                             id="title"
-                            placeholder="Enter a captivating title"
+                            placeholder="Article title"
                             {...form.register("title", {
                                 onChange: handleTitleChange
                             })}
-                            className="text-lg py-6"
+                            className="h-12 text-base"
                         />
                         {form.formState.errors.title && (
-                            <p className="text-sm text-red-500">{form.formState.errors.title.message}</p>
+                            <p className="text-xs text-destructive">{form.formState.errors.title.message}</p>
                         )}
                     </div>
 
@@ -172,7 +188,7 @@ export function PostForm({
                             onChange={(content) => form.setValue("content", content)}
                         />
                         {form.formState.errors.content && (
-                            <p className="text-sm text-red-500">{form.formState.errors.content.message}</p>
+                            <p className="text-xs text-destructive">{form.formState.errors.content.message}</p>
                         )}
                     </div>
                 </div>
@@ -187,7 +203,7 @@ export function PostForm({
                             {...form.register("slug")}
                         />
                         {form.formState.errors.slug && (
-                            <p className="text-sm text-red-500">{form.formState.errors.slug.message}</p>
+                            <p className="text-xs text-destructive">{form.formState.errors.slug.message}</p>
                         )}
                     </div>
 
@@ -205,26 +221,38 @@ export function PostForm({
                         <Label>Cover Image</Label>
                         <div className="flex flex-col gap-4">
                             {imageUrl ? (
-                                <div className="relative aspect-video rounded-xl overflow-hidden border group">
-                                    <Image src={imageUrl} alt="Cover" fill sizes="(max-width: 768px) 100vw, 800px" className="object-cover" />
-                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                                        <Button 
-                                            type="button" 
-                                            variant="destructive" 
-                                            onClick={() => form.setValue("image", "")}
-                                            className="shadow-lg"
-                                        >
-                                            Remove Image
-                                        </Button>
+                                <div className="space-y-3">
+                                    <div className="relative aspect-video rounded-xl overflow-hidden border">
+                                        <FallbackImage
+                                            src={imageUrl}
+                                            alt="Cover"
+                                            fill
+                                            sizes="(max-width: 768px) 100vw, 800px"
+                                            className="object-cover"
+                                            fallback={
+                                                <div className="w-full h-full editorial-placeholder flex items-center justify-center text-sm text-muted-foreground">
+                                                    Image preview unavailable
+                                                </div>
+                                            }
+                                        />
                                     </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => form.setValue("image", "")}
+                                        className="text-destructive hover:text-destructive"
+                                    >
+                                        Remove Image
+                                    </Button>
                                 </div>
                             ) : (
                                 <UploadDropzone
                                     endpoint="imageUploader"
-                                    className="ut-button:bg-primary ut-button:ut-readying:bg-primary/50"
+                                    className="ut-label:text-foreground ut-allowed-content:text-muted-foreground ut-upload-icon:text-muted-foreground ut-button:bg-primary ut-button:text-primary-foreground ut-button:ut-readying:bg-primary/50"
                                     onClientUploadComplete={(res) => {
                                         if (res?.[0]) {
-                                            form.setValue("image", res[0].url)
+                                            form.setValue("image", res[0].ufsUrl)
                                             toast.success("Cover image uploaded")
                                         }
                                     }}
@@ -267,7 +295,7 @@ export function PostForm({
                 </div>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pt-6 pb-10 border-t border-border/50">
+            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pt-6 pb-2 border-t border-border">
                 <Button 
                     type="button" 
                     variant="ghost" 
@@ -314,12 +342,17 @@ export function PostForm({
             </div>
 
             {showCancelModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-                    <div className="bg-card border shadow-xl rounded-xl max-w-md w-full p-6 space-y-6 animate-in fade-in zoom-in-95 duration-200">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="cancel-modal-title"
+                        className="bg-card border shadow-lg dark:shadow-none rounded-xl max-w-md w-full p-6 space-y-6"
+                    >
                         <div className="space-y-2 text-center">
-                            <h3 className="text-xl font-bold">Unsaved Changes</h3>
+                            <h3 id="cancel-modal-title" className="text-lg font-medium">Unsaved Changes</h3>
                             <p className="text-muted-foreground text-sm">
-                                Would you like to save your progress as a draft before leaving?
+                                Save your progress as a draft before leaving?
                             </p>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -345,7 +378,10 @@ export function PostForm({
                                 onClick={() => {
                                     setShowCancelModal(false);
                                     selectSubmitAction("DRAFT");
-                                    form.handleSubmit(onSubmit)();
+                                    form.handleSubmit(
+                                        onSubmit,
+                                        () => toast.error("Please enter a valid title, slug, and content before saving.")
+                                    )();
                                 }}
                                 className="flex-1"
                             >

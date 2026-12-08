@@ -23,7 +23,7 @@ export function PostStatusBadge({ status, scheduledPublishAt }: PostStatusBadgeP
                 {status}
             </span>
             {status === PostStatus.SCHEDULED && scheduledPublishAt && (
-                <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
                     {formatShortDate(scheduledPublishAt)}
                 </span>
             )}

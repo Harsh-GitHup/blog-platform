@@ -7,7 +7,7 @@ import { deletePost } from "@/lib/actions/post.actions"
 import toast from "react-hot-toast"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 
-export function DeletePostButton({ id }: { id: string }) {
+export function DeletePostButton({ id, postTitle }: { id: string; postTitle?: string }) {
     const [isLoading, setIsLoading] = useState(false)
     const [isModalOpen, setIsModalOpen] = useState(false)
 
@@ -27,13 +27,13 @@ export function DeletePostButton({ id }: { id: string }) {
         <>
             <Button 
                 variant="ghost" 
-                size="icon" 
+                size="icon-sm" 
                 onClick={() => setIsModalOpen(true)} 
                 disabled={isLoading}
-                className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full"
-                aria-label="Delete post"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                aria-label={postTitle ? `Delete ${postTitle}` : "Delete post"}
             >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" strokeWidth={1.75} />
             </Button>
 
             <ConfirmModal 

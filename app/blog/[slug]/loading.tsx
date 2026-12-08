@@ -2,45 +2,34 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 export default function PostLoading() {
     return (
-        <article className="container max-w-4xl mx-auto py-10 animate-in fade-in duration-500">
-            {/* Back button skeleton */}
-            <Skeleton className="h-4 w-24 mb-8" />
-            
-            {/* Header */}
-            <div className="space-y-6 text-center mb-10">
-                <div className="flex justify-center items-center gap-2">
-                    <Skeleton className="h-5 w-20 rounded-full" />
-                    <Skeleton className="h-5 w-20 rounded-full" />
+        <article className="max-w-3xl mx-auto py-8">
+            <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-border pb-8">
+                <div className="flex-1 space-y-3">
+                    <Skeleton className="h-6 w-24 rounded-md" />
+                    <Skeleton className="h-10 md:h-12 w-4/5" />
+                    <Skeleton className="h-10 md:h-12 w-2/3" />
                 </div>
-                
-                <Skeleton className="h-12 md:h-16 w-3/4 mx-auto" />
-                <Skeleton className="h-6 w-1/2 mx-auto" />
 
-                <div className="flex items-center justify-center gap-4 pt-4">
-                    <Skeleton className="h-12 w-12 rounded-full" />
-                    <div className="space-y-2 text-left">
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-3 w-24" />
+                <div className="flex flex-col items-start md:items-end gap-3 shrink-0">
+                    <div className="flex items-center gap-3">
+                        <div className="space-y-1.5">
+                            <Skeleton className="h-4 w-24" />
+                            <Skeleton className="h-3 w-12 ml-auto" />
+                        </div>
+                        <Skeleton className="h-11 w-11 rounded-full" />
                     </div>
+                    <Skeleton className="h-3 w-36" />
                 </div>
             </div>
 
-            {/* Cover Image */}
-            <Skeleton className="w-full aspect-[21/9] rounded-2xl mb-12" />
+            <Skeleton className="w-full aspect-video rounded-xl mb-10" />
 
-            {/* Content Body */}
-            <div className="space-y-6 max-w-3xl mx-auto">
+            <div className="space-y-4">
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-11/12" />
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-5/6" />
-                
-                <Skeleton className="h-8 w-1/2 mt-8 mb-4" />
-                
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-4/5" />
             </div>
         </article>
     )
