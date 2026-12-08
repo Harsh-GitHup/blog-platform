@@ -17,12 +17,11 @@ export default function Navbar() {
     const pathname = usePathname()
     const { data: session } = useSession()
 
-    // Handle scroll effect
     useEffect(() => {
         const handleScroll = () => {
             setScrolled(window.scrollY > 10)
         }
-        window.addEventListener("scroll", handleScroll)
+        window.addEventListener("scroll", handleScroll, { passive: true })
         return () => window.removeEventListener("scroll", handleScroll)
     }, [])
 
@@ -31,45 +30,47 @@ export default function Navbar() {
 
     const navLinks = [
         { name: "Explore", href: "/blog" },
-        ...(session ? [{ name: "Dashboard", href: `/${session.user.username || 'admin'}` }] : []),
+        ...(session ? [{ name: "Dashboard", href: session.user.username ? `/${session.user.username}` : "/onboarding" }] : []),
     ]
 
     return (
-        <nav 
+        <nav
             className={cn(
-                "sticky top-0 z-50 transition-all duration-300 border-b",
-                scrolled 
-                    ? "bg-background/70 backdrop-blur-xl border-border/50 shadow-sm py-3" 
-                    : "bg-transparent border-transparent py-5"
+                "sticky top-0 z-50 h-16 border-b transition-colors duration-200",
+                scrolled
+                    ? "bg-background/95 backdrop-blur-sm border-border"
+                    : "bg-background border-border/60"
             )}
         >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-                <Link 
-                    href="/" 
-                    className="text-2xl font-heading font-extrabold tracking-tighter text-gradient hover:opacity-80 transition-opacity"
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
+                <Link
+                    href="/"
+                    className="inline-flex items-center gap-2 font-heading text-xl font-medium tracking-tight text-foreground hover:opacity-80 transition-opacity"
                     onClick={closeMobileMenu}
                 >
+                    <span className="w-2 h-2 rounded-[2px] bg-primary" aria-hidden="true" />
                     Blogify
                 </Link>
 
                 {/* Desktop Nav */}
                 <div className="hidden md:flex items-center gap-8">
-                    <div className="flex items-center gap-8">
+                    <div className="flex items-center gap-6">
                         {navLinks.map((link) => {
-                            const isActive = pathname.startsWith(link.href)
+                            const isActive =
+                                pathname === link.href || pathname.startsWith(`${link.href}/`)
                             return (
-                                <Link 
-                                    key={link.href} 
-                                    href={link.href} 
+                                <Link
+                                    key={link.href}
+                                    href={link.href}
                                     className={cn(
-                                        "text-sm font-medium transition-colors hover:text-primary relative group",
+                                        "text-sm font-medium transition-colors hover:text-foreground relative py-1 group",
                                         isActive ? "text-foreground" : "text-muted-foreground"
                                     )}
                                 >
                                     {link.name}
-                                    <span 
+                                    <span
                                         className={cn(
-                                            "absolute -bottom-1 left-0 w-full h-[2px] bg-primary scale-x-0 transition-transform origin-left",
+                                            "absolute bottom-0 left-0 w-full h-px bg-primary scale-x-0 transition-transform duration-150 origin-left",
                                             isActive ? "scale-x-100" : "group-hover:scale-x-100"
                                         )}
                                     />
@@ -78,18 +79,23 @@ export default function Navbar() {
                         })}
                     </div>
 
-                    <div className="flex items-center gap-4 border-l border-border/50 pl-6 ml-2">
+                    <div className="flex items-center gap-3 border-l border-border pl-6">
                         {!session ? (
                             <>
-                                <Link href="/login">
-                                    <Button variant="ghost" size="sm" className="hidden lg:flex">Log in</Button>
-                                </Link>
-                                <Link href="/register">
-                                    <Button size="sm" className="shadow-sm">Get Started</Button>
-                                </Link>
+                                <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
+                                    <Link href="/login">Log in</Link>
+                                </Button>
+                                <Button size="sm" asChild>
+                                    <Link href="/register">Get Started</Link>
+                                </Button>
                             </>
                         ) : (
-                            <Button variant="ghost" size="sm" onClick={() => signOut()} className="hidden lg:flex gap-2">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => signOut()}
+                                className="gap-2 text-muted-foreground hover:text-foreground"
+                            >
                                 <LogOut className="w-4 h-4" />
                                 Log out
                             </Button>
@@ -99,13 +105,12 @@ export default function Navbar() {
                 </div>
 
                 {/* Mobile Nav Toggle */}
-                <div className="md:hidden flex items-center gap-3">
-                    <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={toggleMobileMenu} 
+                <div className="md:hidden flex items-center gap-2">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={toggleMobileMenu}
                         aria-label="Toggle menu"
-                        className="rounded-full"
                     >
                         {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                     </Button>
@@ -116,46 +121,60 @@ export default function Navbar() {
             {/* Mobile Menu Dropdown */}
             <AnimatePresence>
                 {isMobileMenuOpen && (
-                    <motion.div 
+                    <motion.div
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                        className="md:hidden border-t border-border/50 bg-background/95 backdrop-blur-xl absolute w-full left-0 top-full overflow-hidden shadow-xl"
+                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                        className="md:hidden border-b border-border bg-background absolute w-full left-0 top-full overflow-hidden"
                     >
                         <div className="flex flex-col px-4 py-6 space-y-6">
-                            <div className="flex flex-col space-y-3">
+                            <div className="flex flex-col space-y-2">
                                 {navLinks.map((link) => {
-                                    const isActive = pathname.startsWith(link.href)
+                                    const isActive =
+                                        pathname === link.href || pathname.startsWith(`${link.href}/`)
                                     return (
-                                        <Link 
+                                        <Link
                                             key={link.href}
-                                            href={link.href} 
+                                            href={link.href}
                                             className={cn(
                                                 "flex items-center justify-between text-base font-medium p-3 rounded-lg transition-colors",
-                                                isActive ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                                                isActive
+                                                    ? "bg-muted text-foreground"
+                                                    : "hover:bg-muted text-muted-foreground hover:text-foreground"
                                             )}
                                             onClick={closeMobileMenu}
                                         >
                                             {link.name}
-                                            <ChevronRight className="h-4 w-4 opacity-50" />
+                                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                         </Link>
                                     )
                                 })}
                             </div>
-                            <div className="h-px bg-border/50 w-full" />
+                            <div className="h-px bg-border w-full" />
                             <div className="flex flex-col gap-3">
                                 {!session ? (
                                     <>
-                                        <Link href="/login" onClick={closeMobileMenu}>
-                                            <Button variant="outline" className="w-full justify-center h-12">Log in</Button>
-                                        </Link>
-                                        <Link href="/register" onClick={closeMobileMenu}>
-                                            <Button className="w-full justify-center h-12 shadow-md">Get Started</Button>
-                                        </Link>
+                                        <Button variant="outline" className="w-full justify-center h-11" asChild>
+                                            <Link href="/login" onClick={closeMobileMenu}>
+                                                Log in
+                                            </Link>
+                                        </Button>
+                                        <Button className="w-full justify-center h-11" asChild>
+                                            <Link href="/register" onClick={closeMobileMenu}>
+                                                Get Started
+                                            </Link>
+                                        </Button>
                                     </>
                                 ) : (
-                                    <Button variant="outline" className="w-full justify-center h-12 gap-2" onClick={() => { closeMobileMenu(); signOut(); }}>
+                                    <Button
+                                        variant="outline"
+                                        className="w-full justify-center h-11 gap-2"
+                                        onClick={() => {
+                                            closeMobileMenu()
+                                            signOut()
+                                        }}
+                                    >
                                         <LogOut className="w-4 h-4" />
                                         Log out
                                     </Button>
