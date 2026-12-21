@@ -92,7 +92,7 @@ export default async function AdminPostsPage({
                 </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="rounded-[24px] liquid-glass-reading overflow-hidden">
                 {posts.length > 0 ? (
                     <>
                         <div className="md:hidden divide-y divide-border">

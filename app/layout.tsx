@@ -7,6 +7,7 @@ import Footer from "@/components/Footer"
 import { Toaster } from "react-hot-toast"
 import { ThemeProvider } from "@/components/ThemeProvider"
 import { AuthProvider } from "@/components/auth-provider"
+import { LiquidBackdrop } from "@/components/LiquidBackdrop"
 import { cn } from "@/lib/utils"
 
 const newsreader = Newsreader({
@@ -44,8 +45,9 @@ export default function RootLayout({
                         disableTransitionOnChange
                     >
                         <Toaster position="bottom-right" />
+                        <LiquidBackdrop />
                         <Navbar />
-                        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16">
+                        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20">
                             {children}
                         </main>
                         <Footer />

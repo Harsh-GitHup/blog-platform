@@ -5,8 +5,7 @@ import { db } from "@/lib/db"
 import { notFound } from "next/navigation"
 import { formatDate } from "@/lib/utils"
 import FallbackImage from "@/components/FallbackImage"
-import LikeButton from "@/components/blog/LikeButton"
-import BookmarkButton from "@/components/blog/BookmarkButton"
+import { ReaderChrome } from "@/components/blog/ReaderChrome"
 import CommentSection, { CommentData } from "@/components/blog/CommentSection"
 import ViewTracker from "@/components/blog/ViewTracker"
 import { isPostPubliclyVisible } from "@/app/actions/post-visibility"
@@ -129,102 +128,112 @@ export default async function PostPage({ params }: PostPageProps) {
     )
 
     return (
-        <article className="max-w-3xl mx-auto py-8">
+        <article className="max-w-3xl mx-auto py-8 pb-24 space-y-8">
             {post.status === "PUBLISHED" && <ViewTracker slug={post.slug} />}
-            <header className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-border pb-8">
-                <div className="flex-1 md:pr-8">
-                    {post.category && (
-                        <span className="inline-block text-xs font-medium text-primary mb-3 bg-primary/10 px-2.5 py-1 rounded-md">
-                            {post.category.name}
-                        </span>
-                    )}
-                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-medium leading-[1.12] tracking-[-0.02em] text-foreground">
-                        {post.title}
-                    </h1>
-                </div>
-
-                <div className="flex flex-col items-start md:items-end gap-3 shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="text-left md:text-right">
-                            <p className="text-sm font-medium text-foreground">{post.author?.name || "Anonymous"}</p>
-                            <p className="text-xs text-muted-foreground">Author</p>
-                        </div>
-                        <div className="relative w-11 h-11 rounded-full overflow-hidden border border-border bg-muted flex items-center justify-center">
-                            <FallbackImage
-                                src={post.author?.image}
-                                alt={post.author?.name || "Author"}
-                                fill
-                                sizes="44px"
-                                className="object-cover"
-                                fallback={
-                                    <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">
-                                        {(post.author?.name || "A")[0].toUpperCase()}
-                                    </span>
-                                }
-                            />
-                        </div>
-                    </div>
-                    <div className="text-xs font-medium text-muted-foreground flex flex-wrap items-center gap-2 tabular-nums">
-                        <span className="hidden md:inline-block w-6 h-px bg-border" aria-hidden="true" />
-                        {formatDate(post.publishedAt || post.createdAt)}
-                        <span aria-hidden="true">·</span>
-                        <span>{post.readingTime || 5} min read</span>
-                        <span className="ml-2 inline-flex items-center gap-1.5">
-                            <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
-                            {post.views} views
-                        </span>
-                    </div>
-                </div>
-            </header>
-
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden mb-10 border border-border bg-muted">
-                <FallbackImage
-                    src={post.image}
-                    alt={post.title}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 800px"
-                    className="object-cover"
-                    priority
-                    fallback={
-                        <div aria-hidden="true" className="w-full h-full editorial-placeholder flex items-center justify-center text-muted-foreground">
-                            <span className="font-heading text-3xl text-muted-foreground/70 select-none">
-                                {post.title[0]?.toUpperCase() || "B"}
-                            </span>
-                        </div>
-                    }
-                />
-            </div>
-
-            <div
-                className="prose prose-lg dark:prose-invert max-w-none break-words [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto"
-                dangerouslySetInnerHTML={{ __html: sanitizePostContent(post.content) }}
+            <ReaderChrome
+                postId={post.id}
+                initialLikes={post._count.likes}
+                initialIsLiked={Boolean(existingLike)}
+                initialIsBookmarked={Boolean(existingBookmark)}
+                isAuthenticated={Boolean(session?.user?.id)}
+                commentsCount={post.comments.length}
             />
 
-            <hr className="my-12" />
+            <div className="liquid-glass-reading rounded-[28px] sm:rounded-[32px] p-5 sm:p-10 md:p-12">
+                <header className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-border/60 pb-8">
+                    <div className="flex-1 md:pr-8">
+                        {post.category && (
+                            <span className="inline-block text-xs font-medium text-primary mb-3 bg-primary/10 border border-primary/15 px-3 py-1 rounded-full">
+                                {post.category.name}
+                            </span>
+                        )}
+                        <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-medium leading-[1.12] tracking-[-0.02em] text-foreground">
+                            {post.title}
+                        </h1>
+                        {post.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-4">
+                                {post.tags.map((tag) => (
+                                    <span
+                                        key={tag.id}
+                                        className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-muted/70 text-muted-foreground border border-border/60"
+                                    >
+                                        #{tag.name}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
-            <div className="flex flex-wrap justify-between items-center gap-3 mb-12">
-                <LikeButton 
-                    postId={post.id} 
-                    initialLikes={post._count.likes} 
-                    initialIsLiked={Boolean(existingLike)} 
+                    <div className="flex flex-col items-start md:items-end gap-3 shrink-0">
+                        <div className="flex items-center gap-3">
+                            <div className="text-left md:text-right">
+                                <p className="text-sm font-medium text-foreground">{post.author?.name || "Anonymous"}</p>
+                                <p className="text-xs text-muted-foreground">Author</p>
+                            </div>
+                            <div className="relative w-11 h-11 rounded-full overflow-hidden border border-white/40 dark:border-white/15 bg-muted flex items-center justify-center">
+                                <FallbackImage
+                                    src={post.author?.image}
+                                    alt={post.author?.name || "Author"}
+                                    fill
+                                    sizes="44px"
+                                    className="object-cover"
+                                    fallback={
+                                        <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">
+                                            {(post.author?.name || "A")[0].toUpperCase()}
+                                        </span>
+                                    }
+                                />
+                            </div>
+                        </div>
+                        <div className="text-xs font-medium text-muted-foreground flex flex-wrap items-center gap-2 tabular-nums">
+                            <span className="hidden md:inline-block w-6 h-px bg-border" aria-hidden="true" />
+                            {formatDate(post.publishedAt || post.createdAt)}
+                            <span aria-hidden="true">·</span>
+                            <span>{post.readingTime || 5} min read</span>
+                            <span className="ml-2 inline-flex items-center gap-1.5">
+                                <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                {post.views} views
+                            </span>
+                        </div>
+                    </div>
+                </header>
+
+                <div className="relative aspect-video w-full rounded-[20px] overflow-hidden mb-10 border border-white/30 dark:border-white/10 bg-muted">
+                    <FallbackImage
+                        src={post.image}
+                        alt={post.title}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 800px"
+                        className="object-cover"
+                        priority
+                        fallback={
+                            <div aria-hidden="true" className="w-full h-full editorial-placeholder flex items-center justify-center text-muted-foreground">
+                                <span className="font-heading text-3xl text-muted-foreground/70 select-none">
+                                    {post.title[0]?.toUpperCase() || "B"}
+                                </span>
+                            </div>
+                        }
+                    />
+                </div>
+
+                <div
+                    className="prose prose-lg dark:prose-invert max-w-none break-words [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto"
+                    dangerouslySetInnerHTML={{ __html: sanitizePostContent(post.content) }}
                 />
-                <BookmarkButton
-                    postId={post.id}
-                    initialIsBookmarked={Boolean(existingBookmark)}
-                    isAuthenticated={Boolean(session?.user?.id)}
-                />
+
+                <hr className="my-10 border-border/60" />
+
+                <section>
+                    <h2 className="text-base font-medium mb-2 text-foreground">About the Author</h2>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                        {post.author.name || "The author"} writes about software, tooling, and technical architecture.
+                    </p>
+                </section>
             </div>
 
-            <section className="mb-12">
-                <h2 className="text-base font-medium mb-2 text-foreground">About the Author</h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                    {post.author.name || "The author"} writes about software, tooling, and technical architecture.
-                </p>
+            <section id="comments" className="liquid-glass-reading rounded-[28px] p-5 sm:p-8 scroll-mt-24">
+                <CommentSection postId={post.id} initialComments={rootComments} />
             </section>
-            
-            <hr className="my-12" />
-
-            <CommentSection postId={post.id} initialComments={rootComments} />
         </article>
     )
 }

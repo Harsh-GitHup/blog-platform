@@ -187,15 +187,15 @@ export default async function AdminDashboard({
             <div
                 role="tablist"
                 aria-label="Dashboard sections"
-                className="inline-flex max-w-full flex-wrap items-center gap-1 p-1 rounded-lg bg-muted border border-border"
+                className="inline-flex max-w-full flex-wrap items-center gap-1 p-1 rounded-full liquid-glass"
             >
                 <Link
                     href={`/${username}`}
                     role="tab"
                     aria-selected={activeTab === "overview"}
-                    className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                         activeTab === "overview"
-                            ? "bg-card text-foreground border border-border"
+                            ? "bg-background/90 dark:bg-white/10 text-foreground shadow-sm border border-white/40 dark:border-white/10"
                             : "text-muted-foreground hover:text-foreground"
                     }`}
                 >
@@ -205,9 +205,9 @@ export default async function AdminDashboard({
                     href={`/${username}?tab=saved`}
                     role="tab"
                     aria-selected={activeTab === "saved"}
-                    className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                         activeTab === "saved"
-                            ? "bg-card text-foreground border border-border"
+                            ? "bg-background/90 dark:bg-white/10 text-foreground shadow-sm border border-white/40 dark:border-white/10"
                             : "text-muted-foreground hover:text-foreground"
                     }`}
                 >
@@ -230,13 +230,13 @@ export default async function AdminDashboard({
                 {statCards.map((stat, index) => {
                     const Icon = stat.icon
                     return (
-                        <div key={index} className="p-5 rounded-xl border border-border bg-card transition-colors">
+                        <div key={index} className="p-5 rounded-[22px] liquid-glass transition-transform duration-200 hover:-translate-y-0.5">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-sm font-medium text-muted-foreground mb-1">{stat.title}</p>
                                     <h3 className="text-3xl font-medium tabular-nums tracking-tight text-foreground">{stat.value.toLocaleString()}</h3>
                                 </div>
-                                <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
+                                <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/15">
                                     <Icon className="w-4 h-4" strokeWidth={1.75} />
                                 </div>
                             </div>
@@ -247,7 +247,7 @@ export default async function AdminDashboard({
             </div>
 
             {/* Recent Activity Table */}
-            <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="rounded-[24px] liquid-glass-reading overflow-hidden">
                 <div className="p-6 border-b border-border flex items-center justify-between">
                     <h2 className="text-base font-medium text-foreground">Recent Posts</h2>
                     <Link href={`/${username}/posts`} className="text-sm text-primary hover:underline font-medium">

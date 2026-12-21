@@ -2,7 +2,7 @@
 "use client"
 
 import { useEditor, EditorContent, type Editor as TiptapEditor } from "@tiptap/react"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import StarterKit from "@tiptap/starter-kit"
 import Link from "@tiptap/extension-link"
 import Image from "@tiptap/extension-image"
@@ -35,7 +35,7 @@ const MenuBar = ({ editor }: { editor: TiptapEditor | null }) => {
         }`
 
     return (
-        <div className="border-b border-border p-2 flex flex-wrap items-center gap-1 bg-muted/40 rounded-t-lg">
+        <div className="sticky top-20 z-20 border-b border-border/60 p-2 flex flex-wrap items-center gap-1 bg-background/80 backdrop-blur-md">
             <button
                 type="button"
                 aria-label="Bold"
@@ -122,6 +122,10 @@ const MenuBar = ({ editor }: { editor: TiptapEditor | null }) => {
 }
 
 export default function Editor({ onChange, initialContent }: EditorProps) {
+    const [wordCount, setWordCount] = useState(() => {
+        const text = (initialContent || "").replace(/<[^>]*>/g, " ").trim()
+        return text ? text.split(/\s+/).length : 0
+    })
     const extensions = useMemo(
         () => [StarterKit.configure({ link: false }), Link.configure({ openOnClick: false }), Image],
         []
@@ -133,18 +137,26 @@ export default function Editor({ onChange, initialContent }: EditorProps) {
         immediatelyRender: false,
         onUpdate: ({ editor }) => {
             onChange(editor.getHTML())
+            const text = editor.getText().trim()
+            setWordCount(text ? text.split(/\s+/).length : 0)
         },
         editorProps: {
             attributes: {
-                class: "prose dark:prose-invert max-w-none p-4 min-h-[300px] focus:outline-none",
+                class: "prose dark:prose-invert max-w-none p-5 min-h-[320px] focus:outline-none",
             },
         },
     })
 
+    const estimatedMinutes = Math.max(1, Math.ceil(wordCount / 200))
+
     return (
-        <div className="border border-input bg-background/70 dark:bg-background/60 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-ring transition-colors">
+        <div className="liquid-glass-reading rounded-[20px] overflow-x-clip focus-within:ring-2 focus-within:ring-ring transition-all">
             <MenuBar editor={editor} />
             <EditorContent editor={editor} />
+            <div className="px-4 py-2 border-t border-border/50 text-xs text-muted-foreground flex items-center justify-between tabular-nums">
+                <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
+                <span>~{estimatedMinutes} min read</span>
+            </div>
         </div>
     )
 }

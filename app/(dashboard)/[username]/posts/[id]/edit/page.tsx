@@ -52,7 +52,7 @@ export default async function EditPostPage({ params }: EditPostPageProps) {
                 </div>
             </div>
 
-            <div className="bg-card rounded-xl border border-border p-6 md:p-8">
+            <div className="liquid-glass-reading rounded-[28px] p-6 md:p-8">
                 <PostForm userId={session.user.id} username={username} initialData={post} />
             </div>
         </div>

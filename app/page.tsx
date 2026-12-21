@@ -17,12 +17,16 @@ export const metadata = {
 export default async function Home() {
     const session = await getServerSession(authOptions)
     const posts = await getPublishedPosts()
+    const [leadPost, ...otherPosts] = posts
 
     return (
         <div className="flex flex-col gap-12 pb-12">
-            {/* Editorial Hero */}
-            <section className="pt-8 pb-12 md:pt-14 md:pb-16 border-b border-border">
+            {/* Editorial Liquid Hero */}
+            <section className="liquid-glass-reading rounded-[32px] p-7 sm:p-10 md:p-14">
                 <div className="max-w-3xl space-y-6">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/15">
+                        Independent Writing &amp; Engineering Notes
+                    </span>
                     <h1 className="text-4xl sm:text-5xl md:text-6xl font-heading font-medium leading-[1.06] tracking-[-0.02em] text-foreground">
                         Thoughtful writing on technology and design
                     </h1>
@@ -30,20 +34,20 @@ export default async function Home() {
                         Essays, engineering notes, and practical guides from independent developers and designers.
                     </p>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
-                        <Button size="lg" asChild className="w-full sm:w-auto gap-2 group">
+                        <Button size="lg" asChild className="w-full sm:w-auto gap-2 rounded-full px-6 shadow-sm group">
                             <Link href="/blog">
                                 Start Reading
                                 <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} />
                             </Link>
                         </Button>
                         {session ? (
-                            <Button size="lg" variant="outline" asChild className="w-full sm:w-auto">
+                            <Button size="lg" variant="outline" asChild className="w-full sm:w-auto rounded-full px-6">
                                 <Link href={session.user.username ? `/${session.user.username}/posts/new` : "/onboarding"}>
                                     Write a Post
                                 </Link>
                             </Button>
                         ) : (
-                            <Button size="lg" variant="outline" asChild className="w-full sm:w-auto">
+                            <Button size="lg" variant="outline" asChild className="w-full sm:w-auto rounded-full px-6">
                                 <Link href="/register">
                                     Join the Community
                                 </Link>
@@ -59,21 +63,24 @@ export default async function Home() {
                     <h2 className="text-2xl md:text-3xl font-heading font-medium tracking-tight text-foreground">
                         Latest Articles
                     </h2>
-                    <div className="h-px bg-border flex-1" aria-hidden="true" />
+                    <div className="h-px bg-border/70 flex-1" aria-hidden="true" />
                 </div>
 
-                {posts.length > 0 ? (
+                {leadPost ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {posts.slice(0, 5).map((post, index) => (
+                        <div className="sm:col-span-2 lg:col-span-3">
+                            <PostCard post={leadPost} priority featured />
+                        </div>
+                        {otherPosts.slice(0, 4).map((post) => (
                             <div key={post.id} className="h-full">
-                                <PostCard post={post} priority={index === 0} />
+                                <PostCard post={post} />
                             </div>
                         ))}
                         <ExploreAllCard />
                     </div>
                 ) : (
-                    <div className="text-center py-16 px-6 bg-card rounded-xl border border-border">
-                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-muted mb-4 text-muted-foreground">
+                    <div className="text-center py-16 px-6 liquid-glass-reading rounded-[28px]">
+                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-muted mb-4 text-muted-foreground">
                             <FileText className="w-5 h-5" strokeWidth={1.5} />
                         </div>
                         <h3 className="text-lg font-medium mb-2 text-foreground">No Articles Yet</h3>

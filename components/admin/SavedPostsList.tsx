@@ -65,7 +65,7 @@ export default function SavedPostsList({
 
     if (bookmarks.length === 0) {
         return (
-            <div className="rounded-xl border border-border bg-card p-12 text-center flex flex-col items-center justify-center">
+            <div className="rounded-[24px] liquid-glass-reading p-12 text-center flex flex-col items-center justify-center">
                 <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center mb-4">
                     <Bookmark className="w-5 h-5 text-muted-foreground" />
                 </div>
@@ -95,7 +95,7 @@ export default function SavedPostsList({
                 return (
                     <article
                         key={item.id}
-                        className="rounded-xl border border-border bg-card p-6 flex flex-col justify-between gap-4 hover:border-foreground/25 transition-colors"
+                        className="rounded-[24px] liquid-glass p-6 flex flex-col justify-between gap-4 transition-transform duration-200 hover:-translate-y-0.5"
                     >
                         <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">

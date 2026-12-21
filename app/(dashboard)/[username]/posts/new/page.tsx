@@ -33,7 +33,7 @@ export default async function NewPostPage({ params }: { params: Promise<{ userna
                 </div>
             </div>
 
-            <div className="bg-card border border-border rounded-xl p-6 md:p-8">
+            <div className="liquid-glass-reading rounded-[28px] p-6 md:p-8">
                 <PostForm userId={session.user.id} username={username} />
             </div>
         </div>
