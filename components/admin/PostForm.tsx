@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import dynamic from "next/dynamic"
 import { useForm } from "react-hook-form"
@@ -69,6 +70,22 @@ export function PostForm({
         toDateTimeLocalValue(initialData?.scheduledPublishAt)
     )
     const [showCancelModal, setShowCancelModal] = useState(false)
+
+    useEffect(() => {
+        if (!showCancelModal) return
+        const prevOverflow = document.body.style.overflow
+        document.body.style.overflow = "hidden"
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setShowCancelModal(false)
+            }
+        }
+        window.addEventListener("keydown", handleKeyDown)
+        return () => {
+            document.body.style.overflow = prevOverflow
+            window.removeEventListener("keydown", handleKeyDown)
+        }
+    }, [showCancelModal])
 
     useEffect(() => {
         if (!showCancelModal || isLoading) return
@@ -247,19 +264,21 @@ export function PostForm({
                                     </Button>
                                 </div>
                             ) : (
-                                <UploadDropzone
-                                    endpoint="imageUploader"
-                                    className="ut-label:text-foreground ut-allowed-content:text-muted-foreground ut-upload-icon:text-muted-foreground ut-button:bg-primary ut-button:text-primary-foreground ut-button:ut-readying:bg-primary/50"
-                                    onClientUploadComplete={(res) => {
-                                        if (res?.[0]) {
-                                            form.setValue("image", res[0].ufsUrl)
-                                            toast.success("Cover image uploaded")
-                                        }
-                                    }}
-                                    onUploadError={(error: Error) => {
-                                        toast.error(`Upload failed: ${error.message}`)
-                                    }}
-                                />
+                                <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 overflow-hidden transition-colors hover:border-primary/40">
+                                    <UploadDropzone
+                                        endpoint="imageUploader"
+                                        className="border-0 py-6 ut-label:text-foreground ut-allowed-content:text-muted-foreground ut-upload-icon:text-muted-foreground ut-button:rounded-full ut-button:px-5 ut-button:font-medium ut-button:bg-primary ut-button:text-primary-foreground ut-button:ut-readying:bg-primary/50"
+                                        onClientUploadComplete={(res) => {
+                                            if (res?.[0]) {
+                                                form.setValue("image", res[0].ufsUrl)
+                                                toast.success("Cover image uploaded")
+                                            }
+                                        }}
+                                        onUploadError={(error: Error) => {
+                                            toast.error(`Upload failed: ${error.message}`)
+                                        }}
+                                    />
+                                </div>
                             )}
                         </div>
                     </div>
@@ -295,14 +314,14 @@ export function PostForm({
                 </div>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pt-6 pb-2 border-t border-border">
+            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pt-6 pb-2 border-t border-border/60">
                 <Button 
                     type="button" 
                     variant="ghost" 
                     size="lg" 
                     disabled={isLoading} 
                     onClick={() => setShowCancelModal(true)} 
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto rounded-full"
                 >
                     Cancel
                 </Button>
@@ -312,7 +331,7 @@ export function PostForm({
                     size="lg" 
                     disabled={isLoading} 
                     onClick={() => selectSubmitAction("DRAFT")}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto rounded-full"
                 >
                     {isLoading && submitAction === "DRAFT" ? "Saving..." : "Save as Draft"}
                 </Button>
@@ -322,7 +341,7 @@ export function PostForm({
                     size="lg" 
                     disabled={isLoading || !scheduledAt} 
                     onClick={() => selectSubmitAction("SCHEDULED")}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto rounded-full"
                 >
                     {isLoading && submitAction === "SCHEDULED"
                         ? "Scheduling..."
@@ -335,62 +354,71 @@ export function PostForm({
                     size="lg" 
                     disabled={isLoading} 
                     onClick={() => selectSubmitAction("PUBLISHED")}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto rounded-full"
                 >
                     {isLoading && submitAction === "PUBLISHED" ? "Publishing..." : (initialData ? "Publish Changes" : "Publish Post")}
                 </Button>
             </div>
 
-            {showCancelModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80">
+            {showCancelModal &&
+                typeof document !== "undefined" &&
+                createPortal(
                     <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="cancel-modal-title"
-                        className="bg-card border shadow-lg dark:shadow-none rounded-xl max-w-md w-full p-6 space-y-6"
+                        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/60 backdrop-blur-md"
+                        onClick={() => setShowCancelModal(false)}
                     >
-                        <div className="space-y-2 text-center">
-                            <h3 id="cancel-modal-title" className="text-lg font-medium">Unsaved Changes</h3>
-                            <p className="text-muted-foreground text-sm">
-                                Save your progress as a draft before leaving?
-                            </p>
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="cancel-modal-title"
+                            onClick={(event) => event.stopPropagation()}
+                            className="liquid-glass-reading rounded-[28px] max-w-md w-full p-6 sm:p-7 space-y-6 border border-border/60 shadow-2xl"
+                        >
+                            <div className="space-y-2 text-center">
+                                <h3 id="cancel-modal-title" className="font-heading text-xl font-medium tracking-[-0.01em] text-foreground">
+                                    Unsaved Changes
+                                </h3>
+                                <p className="text-muted-foreground text-sm leading-relaxed">
+                                    Save your progress as a draft before leaving?
+                                </p>
+                            </div>
+                            <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowCancelModal(false)}
+                                    className="flex-1 rounded-full"
+                                >
+                                    Continue Editing
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    onClick={() => router.push(`/${username}/posts`)}
+                                    className="flex-1 rounded-full"
+                                >
+                                    Discard
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="default"
+                                    onClick={() => {
+                                        setShowCancelModal(false);
+                                        selectSubmitAction("DRAFT");
+                                        form.handleSubmit(
+                                            onSubmit,
+                                            () => toast.error("Please enter a valid title, slug, and content before saving.")
+                                        )();
+                                    }}
+                                    className="flex-1 rounded-full"
+                                >
+                                    Save as Draft
+                                </Button>
+                            </div>
                         </div>
-                        <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                            <Button 
-                                type="button"
-                                variant="outline" 
-                                onClick={() => setShowCancelModal(false)}
-                                className="flex-1"
-                            >
-                                Continue Editing
-                            </Button>
-                            <Button 
-                                type="button"
-                                variant="destructive" 
-                                onClick={() => router.push(`/${username}/posts`)}
-                                className="flex-1"
-                            >
-                                Discard
-                            </Button>
-                            <Button 
-                                type="button"
-                                variant="default"
-                                onClick={() => {
-                                    setShowCancelModal(false);
-                                    selectSubmitAction("DRAFT");
-                                    form.handleSubmit(
-                                        onSubmit,
-                                        () => toast.error("Please enter a valid title, slug, and content before saving.")
-                                    )();
-                                }}
-                                className="flex-1"
-                            >
-                                Save as Draft
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                    </div>,
+                    document.body
+                )}
         </form>
     )
 }
