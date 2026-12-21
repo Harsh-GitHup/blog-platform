@@ -12,12 +12,17 @@ test.describe("Reader Bookmarking System", () => {
         page,
     }) => {
         await page.goto("/blog")
+        await page.getByRole("heading", { name: /Explore All Articles/i }).waitFor({ timeout: 30000 })
         const articleLinks = page.locator('a[href^="/blog/"]')
         const count = await articleLinks.count()
         test.skip(count === 0, "No published articles available in database")
 
-        await articleLinks.first().click()
-        await expect(page).toHaveURL(/.*\/blog\/.+/, { timeout: 60000 })
+        await expect(async () => {
+            if (!/\/blog\/.+/.test(page.url())) {
+                await articleLinks.first().click()
+            }
+            await expect(page).toHaveURL(/.*\/blog\/.+/, { timeout: 15000 })
+        }).toPass({ timeout: 60000 })
 
         const saveButton = page.getByRole("button", { name: /save post/i })
         await expect(saveButton).toBeVisible()
@@ -36,6 +41,7 @@ test.describe("Reader Bookmarking System", () => {
         await page.waitForURL("http://localhost:3000/")
 
         await page.goto("/blog")
+        await page.getByRole("heading", { name: /Explore All Articles/i }).waitFor({ timeout: 30000 })
         const articleLinks = page.locator('a[href^="/blog/"]')
         const count = await articleLinks.count()
         test.skip(count === 0, "No published articles available in database")

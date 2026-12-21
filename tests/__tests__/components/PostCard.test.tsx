@@ -46,4 +46,21 @@ describe('PostCard component', () => {
     const links = screen.getAllByRole('link')
     expect(links.some(link => link.getAttribute('href') === '/blog/test-post-slug')).toBe(true)
   })
+
+  it('renders up to two topic tags when provided', () => {
+    const taggedPost = {
+      ...mockPost,
+      tags: [
+        { id: 't1', name: 'NextJS' },
+        { id: 't2', name: 'Design' },
+        { id: 't3', name: 'ExtraTag' },
+      ],
+    }
+    // @ts-ignore - only providing necessary fields for testing
+    render(<PostCard post={taggedPost} featured />)
+
+    expect(screen.getByText('#NextJS')).toBeInTheDocument()
+    expect(screen.getByText('#Design')).toBeInTheDocument()
+    expect(screen.queryByText('#ExtraTag')).not.toBeInTheDocument()
+  })
 })
