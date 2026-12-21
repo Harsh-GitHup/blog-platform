@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useState, useEffect, useRef, useTransition } from "react"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Search } from "lucide-react"
 import type { PostWithRelations } from "@/components/PostCard"
 
@@ -138,10 +139,15 @@ export default function BlogSearch({
     return (
         <div className="w-full max-w-3xl mx-auto mb-10 space-y-5">
             <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                <Label htmlFor="blog-search" className="sr-only">
+                    Search articles
+                </Label>
+                <Search className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
                 <Input
+                    id="blog-search"
+                    name="q"
                     type="text"
-                    aria-label="Search articles"
+                    autoComplete="off"
                     placeholder="Search articles"
                     className="pl-11 h-12 rounded-full liquid-glass border-white/50 dark:border-white/10 focus-visible:ring-primary/50"
                     value={query}

@@ -31,8 +31,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: post.updatedAt,
     }))
 
+    const staticEntries: MetadataRoute.Sitemap = [
+        { url: `${baseUrl}/`, lastModified: now },
+        { url: `${baseUrl}/blog`, lastModified: now },
+        { url: `${baseUrl}/about`, lastModified: now },
+        { url: `${baseUrl}/contact`, lastModified: now },
+        { url: `${baseUrl}/privacy`, lastModified: now },
+        { url: `${baseUrl}/terms`, lastModified: now },
+    ]
+
     return [
-        { url: `${baseUrl}/`, lastModified: new Date() },
+        ...staticEntries,
         ...postEntries,
     ]
 }

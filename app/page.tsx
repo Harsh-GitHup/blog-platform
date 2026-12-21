@@ -71,7 +71,7 @@ export default async function Home() {
                         <div className="sm:col-span-2 lg:col-span-3">
                             <PostCard post={leadPost} priority featured />
                         </div>
-                        {otherPosts.slice(0, 4).map((post) => (
+                        {otherPosts.slice(0, 5).map((post) => (
                             <div key={post.id} className="h-full">
                                 <PostCard post={post} />
                             </div>

@@ -101,10 +101,10 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                             </Button>
                         </div>
                     )}
-                    <div className="bg-card rounded-lg overflow-hidden border border-border">
+                    <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 overflow-hidden transition-colors hover:border-primary/40">
                         <UploadDropzone
                             endpoint="imageUploader"
-                            className="ut-label:text-foreground ut-allowed-content:text-muted-foreground ut-upload-icon:text-muted-foreground ut-button:bg-primary ut-button:text-primary-foreground ut-button:ut-readying:bg-primary/50"
+                            className="border-0 py-6 ut-label:text-foreground ut-allowed-content:text-muted-foreground ut-upload-icon:text-muted-foreground ut-button:rounded-full ut-button:px-5 ut-button:font-medium ut-button:bg-primary ut-button:text-primary-foreground ut-button:ut-readying:bg-primary/50"
                             onClientUploadComplete={(res) => {
                                 if (res?.[0]) {
                                     form.setValue("image", res[0].ufsUrl)
@@ -123,6 +123,7 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                 <Label htmlFor="username">Username</Label>
                 <Input
                     id="username"
+                    autoComplete="username"
                     {...form.register("username")}
                     placeholder="Enter your username"
                 />
@@ -135,6 +136,7 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                 <Label htmlFor="name">Display Name</Label>
                 <Input
                     id="name"
+                    autoComplete="name"
                     {...form.register("name")}
                     placeholder="Enter your name"
                 />
@@ -148,6 +150,7 @@ export function SettingsForm({ user }: { user: { id: string; name: string; image
                 <Input
                     id="email"
                     type="email"
+                    autoComplete="email"
                     {...form.register("email")}
                     placeholder="Enter your email"
                 />

@@ -1,9 +1,10 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useId } from "react"
 import { pusherClient } from "@/lib/pusher"
 import { addComment, likeComment } from "@/app/actions/post-interactions"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { formatDistanceToNow } from "date-fns"
@@ -70,6 +71,7 @@ function CommentItem({
     const [isLiking, setIsLiking] = useState(false)
     const [likesCount, setLikesCount] = useState(comment.likesCount)
     const [isLiked, setIsLiked] = useState(Boolean(comment.isLiked))
+    const replyInputId = useId()
 
     useEffect(() => {
         if (!pusherClient) return
@@ -182,8 +184,12 @@ function CommentItem({
             {isReplying && (
                 <div className="pl-6 sm:pl-14 pr-2 sm:pr-4">
                     <div className="flex gap-3">
+                        <Label htmlFor={replyInputId} className="sr-only">
+                            Write a reply
+                        </Label>
                         <Textarea
-                            aria-label="Write a reply"
+                            id={replyInputId}
+                            name="reply"
                             placeholder="Write a reply..."
                             value={replyContent}
                             onChange={(e) => setReplyContent(e.target.value)}
@@ -289,8 +295,12 @@ export default function CommentSection({ postId, initialComments }: CommentSecti
             </h2>
 
             <form onSubmit={handleSubmit} className="mb-8">
+                <Label htmlFor="comment-content" className="sr-only">
+                    Write a comment
+                </Label>
                 <Textarea
-                    aria-label="Write a comment"
+                    id="comment-content"
+                    name="comment"
                     placeholder="Share your thoughts..."
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}

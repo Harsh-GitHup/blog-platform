@@ -21,12 +21,27 @@ const inter = Inter({
     variable: "--font-inter",
 })
 
+const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
+
 export const metadata: Metadata = {
+    metadataBase: new URL(baseUrl),
     title: {
         template: "%s | Blogify",
         default: "Blogify | Editorial Publishing Platform",
     },
     description: "Long-form essays, engineering guides, and technical writing.",
+    openGraph: {
+        type: "website",
+        siteName: "Blogify",
+        title: "Blogify | Editorial Publishing Platform",
+        description: "Long-form essays, engineering guides, and technical writing.",
+        url: baseUrl,
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: "Blogify | Editorial Publishing Platform",
+        description: "Long-form essays, engineering guides, and technical writing.",
+    },
 }
 
 export default function RootLayout({
