@@ -28,7 +28,7 @@ export default function ContactPage() {
 
                     <div className="space-y-5">
                         <div className="flex items-center gap-4 text-muted-foreground group">
-                            <div className="bg-muted p-3 rounded-lg text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                            <div className="liquid-glass p-3 rounded-2xl text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                                 <Mail className="w-5 h-5" strokeWidth={1.75} />
                             </div>
                             <div>
@@ -38,7 +38,7 @@ export default function ContactPage() {
                         </div>
 
                         <div className="flex items-center gap-4 text-muted-foreground group">
-                            <div className="bg-muted p-3 rounded-lg text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                            <div className="liquid-glass p-3 rounded-2xl text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                                 <MapPin className="w-5 h-5" strokeWidth={1.75} />
                             </div>
                             <div>
@@ -48,7 +48,7 @@ export default function ContactPage() {
                         </div>
 
                         <div className="flex items-center gap-4 text-muted-foreground group">
-                            <div className="bg-muted p-3 rounded-lg text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                            <div className="liquid-glass p-3 rounded-2xl text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                                 <Phone className="w-5 h-5" strokeWidth={1.75} />
                             </div>
                             <div>
@@ -60,7 +60,7 @@ export default function ContactPage() {
                 </div>
 
                 {/* Contact Form */}
-                <Card className="p-6 border-border shadow-none">
+                <Card className="p-6 sm:p-8 rounded-[28px]">
                     <ContactForm />
                 </Card>
             </div>

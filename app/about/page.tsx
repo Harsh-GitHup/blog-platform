@@ -8,11 +8,14 @@ export const metadata: Metadata = {
 export default function AboutPage() {
     return (
         <div className="max-w-3xl mx-auto py-8 sm:py-12">
-            <h1 className="font-heading text-3xl sm:text-4xl font-medium tracking-[-0.02em] mb-6 text-foreground">
-                About Us
-            </h1>
+            <article className="liquid-glass-reading rounded-[28px] sm:rounded-[32px] p-6 sm:p-10 md:p-12">
+                <header className="mb-8 pb-6 border-b border-border/40">
+                    <h1 className="font-heading text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-foreground">
+                        About Us
+                    </h1>
+                </header>
 
-            <div className="prose prose-lg dark:prose-invert max-w-none">
+                <div className="prose prose-lg dark:prose-invert max-w-none">
                 <p className="text-lg text-muted-foreground mb-10 leading-relaxed">
                     A focused publishing platform built for developers and designers sharing essays, guides, and technical breakdowns.
                 </p>
@@ -41,7 +44,8 @@ export default function AboutPage() {
                         </p>
                     </section>
                 </div>
-            </div>
+                    </div>
+            </article>
         </div>
     )
 }

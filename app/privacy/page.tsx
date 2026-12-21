@@ -7,9 +7,12 @@ export const metadata = {
 export default function PrivacyPolicyPage() {
     return (
         <div className="max-w-3xl mx-auto py-8 sm:py-12">
-            <h1 className="text-3xl sm:text-4xl font-heading font-medium tracking-[-0.02em] mb-8 text-foreground">Privacy Policy</h1>
-            
-            <div className="prose prose-neutral dark:prose-invert max-w-none">
+            <article className="liquid-glass-reading rounded-[28px] sm:rounded-[32px] p-6 sm:p-10 md:p-12">
+                <header className="mb-8 pb-6 border-b border-border/40">
+                    <h1 className="text-3xl sm:text-4xl font-heading font-medium tracking-[-0.02em] text-foreground">Privacy Policy</h1>
+                </header>
+                
+                <div className="prose prose-neutral dark:prose-invert max-w-none">
                 <p className="lead">
                     Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                 </p>
@@ -50,7 +53,8 @@ export default function PrivacyPolicyPage() {
                 <p>
                     If you have any questions about this privacy policy or our privacy practices, please contact us.
                 </p>
-            </div>
+                </div>
+            </article>
         </div>
     )
 }
