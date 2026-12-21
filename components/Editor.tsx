@@ -35,7 +35,7 @@ const MenuBar = ({ editor }: { editor: TiptapEditor | null }) => {
         }`
 
     return (
-        <div className="sticky top-20 z-20 border-b border-border/60 p-2 flex flex-wrap items-center gap-1 bg-background/80 backdrop-blur-md">
+        <div className="sticky top-20 z-20 rounded-t-xl border-b border-border/60 p-2 flex flex-wrap items-center gap-1 bg-muted/50 backdrop-blur-md">
             <button
                 type="button"
                 aria-label="Bold"
@@ -150,10 +150,10 @@ export default function Editor({ onChange, initialContent }: EditorProps) {
     const estimatedMinutes = Math.max(1, Math.ceil(wordCount / 200))
 
     return (
-        <div className="liquid-glass-reading rounded-[20px] overflow-x-clip focus-within:ring-2 focus-within:ring-ring transition-all">
+        <div className="rounded-xl border border-input bg-background/50 overflow-x-clip focus-within:ring-2 focus-within:ring-ring transition-all">
             <MenuBar editor={editor} />
             <EditorContent editor={editor} />
-            <div className="px-4 py-2 border-t border-border/50 text-xs text-muted-foreground flex items-center justify-between tabular-nums">
+            <div className="px-4 py-2 rounded-b-xl border-t border-border/50 bg-muted/30 text-xs text-muted-foreground flex items-center justify-between tabular-nums">
                 <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
                 <span>~{estimatedMinutes} min read</span>
             </div>
