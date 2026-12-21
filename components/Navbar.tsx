@@ -28,8 +28,23 @@ export default function Navbar() {
         return () => window.removeEventListener("scroll", handleScroll)
     }, [])
 
-    const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen)
+    const toggleMobileMenu = () => setIsMobileMenuOpen((prev) => !prev)
     const closeMobileMenu = () => setIsMobileMenuOpen(false)
+
+    useEffect(() => {
+        setIsMobileMenuOpen(false)
+    }, [pathname])
+
+    useEffect(() => {
+        if (!isMobileMenuOpen) return
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setIsMobileMenuOpen(false)
+            }
+        }
+        window.addEventListener("keydown", handleKeyDown)
+        return () => window.removeEventListener("keydown", handleKeyDown)
+    }, [isMobileMenuOpen])
 
     const navLinks = [
         { name: "Explore", href: "/blog" },
@@ -41,7 +56,7 @@ export default function Navbar() {
             <nav
                 aria-label="Primary"
                 className={cn(
-                    "max-w-6xl mx-auto h-14 px-4 sm:px-5 rounded-full flex items-center justify-between transition-all duration-300 liquid-glass",
+                    "max-w-6xl mx-auto h-14 px-4 sm:px-5 rounded-full flex items-center justify-between transition-[background-color,box-shadow] duration-300 liquid-glass",
                     scrolled && "shadow-lg bg-background/85 dark:bg-zinc-900/75"
                 )}
             >
@@ -111,83 +126,94 @@ export default function Navbar() {
                 </div>
 
                 {/* Mobile Nav Toggle */}
-                <div className="md:hidden flex items-center gap-1.5">
+                <div className="md:hidden flex items-center gap-2">
+                    <ModeToggle />
                     <Button
-                        variant="ghost"
+                        variant="outline"
                         size="icon"
-                        className="rounded-full"
+                        className="rounded-full bg-background/60 border-border/60"
                         onClick={toggleMobileMenu}
                         aria-label="Toggle menu"
                         aria-expanded={isMobileMenuOpen}
                     >
-                        {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                        {isMobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
                     </Button>
-                    <ModeToggle />
                 </div>
             </nav>
 
             {/* Mobile Menu Dropdown */}
             <AnimatePresence>
                 {isMobileMenuOpen && (
-                    <motion.div
-                        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                        className="md:hidden max-w-6xl mx-auto mt-2 rounded-[24px] p-4 liquid-glass origin-top"
-                    >
-                        <div className="flex flex-col space-y-1.5">
-                            {navLinks.map((link) => {
-                                const isActive =
-                                    pathname === link.href || pathname.startsWith(`${link.href}/`)
-                                return (
-                                    <Link
-                                        key={link.href}
-                                        href={link.href}
-                                        className={cn(
-                                            "flex items-center justify-between text-base font-medium px-3.5 py-2.5 rounded-2xl transition-colors",
-                                            isActive
-                                                ? "bg-primary/15 text-foreground"
-                                                : "hover:bg-muted/60 text-muted-foreground hover:text-foreground"
-                                        )}
-                                        onClick={closeMobileMenu}
+                    <>
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.16 }}
+                            onClick={closeMobileMenu}
+                            aria-hidden="true"
+                            className="fixed inset-0 top-0 z-[-1] md:hidden bg-background/45 backdrop-blur-sm"
+                        />
+                        <motion.div
+                            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8, scale: 0.98 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            className="md:hidden absolute left-3 right-3 sm:left-6 sm:right-6 top-[calc(100%+0.5rem)] max-w-6xl mx-auto rounded-[24px] p-4 bg-background/95 dark:bg-zinc-900/95 backdrop-blur-2xl border border-border/60 shadow-2xl origin-top"
+                        >
+                            <div className="flex flex-col space-y-1">
+                                {navLinks.map((link) => {
+                                    const isActive =
+                                        pathname === link.href || pathname.startsWith(`${link.href}/`)
+                                    return (
+                                        <Link
+                                            key={link.href}
+                                            href={link.href}
+                                            className={cn(
+                                                "flex items-center justify-between text-base font-medium px-4 py-3 rounded-2xl transition-colors",
+                                                isActive
+                                                    ? "bg-primary/15 text-foreground"
+                                                    : "hover:bg-muted/60 text-muted-foreground hover:text-foreground"
+                                            )}
+                                            onClick={closeMobileMenu}
+                                        >
+                                            {link.name}
+                                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                        </Link>
+                                    )
+                                })}
+                            </div>
+                            <div className="my-3 h-px bg-border/60 w-full" />
+                            <div className="flex flex-col gap-2">
+                                {!session ? (
+                                    <>
+                                        <Button variant="outline" className="w-full justify-center h-11 rounded-full" asChild>
+                                            <Link href="/login" onClick={closeMobileMenu}>
+                                                Log in
+                                            </Link>
+                                        </Button>
+                                        <Button className="w-full justify-center h-11 rounded-full" asChild>
+                                            <Link href="/register" onClick={closeMobileMenu}>
+                                                Get Started
+                                            </Link>
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <Button
+                                        variant="ghost"
+                                        onClick={() => {
+                                            closeMobileMenu()
+                                            signOut()
+                                        }}
+                                        className="w-full justify-center gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 h-11 rounded-full"
                                     >
-                                        {link.name}
-                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                                    </Link>
-                                )
-                            })}
-                        </div>
-                        <div className="my-3 h-px bg-border/60 w-full" />
-                        <div className="flex flex-col gap-2">
-                            {!session ? (
-                                <>
-                                    <Button variant="outline" className="w-full justify-center h-11 rounded-full" asChild>
-                                        <Link href="/login" onClick={closeMobileMenu}>
-                                            Log in
-                                        </Link>
+                                        <LogOut className="w-4 h-4" />
+                                        Log out
                                     </Button>
-                                    <Button className="w-full justify-center h-11 rounded-full" asChild>
-                                        <Link href="/register" onClick={closeMobileMenu}>
-                                            Get Started
-                                        </Link>
-                                    </Button>
-                                </>
-                            ) : (
-                                <Button
-                                    variant="ghost"
-                                    onClick={() => {
-                                        closeMobileMenu()
-                                        signOut()
-                                    }}
-                                    className="w-full justify-center gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 h-11 rounded-full"
-                                >
-                                    <LogOut className="w-4 h-4" />
-                                    Log out
-                                </Button>
-                            )}
-                        </div>
-                    </motion.div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </>
                 )}
             </AnimatePresence>
         </header>
