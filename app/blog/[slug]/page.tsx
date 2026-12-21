@@ -22,10 +22,39 @@ export async function generateMetadata({ params }: PostPageProps) {
     try {
         const post = await db.post.findUnique({
             where: { slug },
-            select: { title: true, excerpt: true, status: true, scheduledPublishAt: true },
+            select: {
+                title: true,
+                excerpt: true,
+                image: true,
+                publishedAt: true,
+                status: true,
+                scheduledPublishAt: true,
+                author: { select: { name: true } },
+            },
         })
         if (!isPostPubliclyVisible(post)) return { title: "Post Not Found" }
-        return { title: post!.title, description: post!.excerpt }
+        const description = post!.excerpt || "Read this article on Blogify."
+        return {
+            title: post!.title,
+            description,
+            alternates: {
+                canonical: `/blog/${slug}`,
+            },
+            openGraph: {
+                type: "article",
+                title: post!.title,
+                description,
+                publishedTime: post!.publishedAt?.toISOString(),
+                authors: post!.author?.name ? [post!.author.name] : undefined,
+                images: post!.image ? [{ url: post!.image, alt: post!.title }] : undefined,
+            },
+            twitter: {
+                card: "summary_large_image",
+                title: post!.title,
+                description,
+                images: post!.image ? [post!.image] : undefined,
+            },
+        }
     } catch {
         return { title: "Post Not Found" }
     }
@@ -140,42 +169,40 @@ export default async function PostPage({ params }: PostPageProps) {
             />
 
             <div className="liquid-glass-reading rounded-[28px] sm:rounded-[32px] p-5 sm:p-10 md:p-12">
-                <header className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-border/60 pb-8">
-                    <div className="flex-1 md:pr-8">
-                        {post.category && (
-                            <span className="inline-block text-xs font-medium text-primary mb-3 bg-primary/10 border border-primary/15 px-3 py-1 rounded-full">
+                <header className="mb-8 space-y-5 border-b border-border/60 pb-8">
+                    {post.category && (
+                        <div>
+                            <span className="inline-block text-xs font-medium text-primary bg-primary/10 border border-primary/15 px-3 py-1 rounded-full">
                                 {post.category.name}
                             </span>
-                        )}
-                        <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-medium leading-[1.12] tracking-[-0.02em] text-foreground">
-                            {post.title}
-                        </h1>
-                        {post.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-4">
-                                {post.tags.map((tag) => (
-                                    <span
-                                        key={tag.id}
-                                        className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-muted/70 text-muted-foreground border border-border/60"
-                                    >
-                                        #{tag.name}
-                                    </span>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                        </div>
+                    )}
 
-                    <div className="flex flex-col items-start md:items-end gap-3 shrink-0">
+                    <h1 className="text-3xl sm:text-4xl md:text-[2.75rem] font-heading font-medium leading-[1.12] tracking-[-0.025em] text-balance text-foreground">
+                        {post.title}
+                    </h1>
+
+                    {post.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                            {post.tags.map((tag) => (
+                                <span
+                                    key={tag.id}
+                                    className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-muted/70 text-muted-foreground border border-border/60"
+                                >
+                                    #{tag.name}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
                         <div className="flex items-center gap-3">
-                            <div className="text-left md:text-right">
-                                <p className="text-sm font-medium text-foreground">{post.author?.name || "Anonymous"}</p>
-                                <p className="text-xs text-muted-foreground">Author</p>
-                            </div>
-                            <div className="relative w-11 h-11 rounded-full overflow-hidden border border-white/40 dark:border-white/15 bg-muted flex items-center justify-center">
+                            <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border border-white/40 dark:border-white/15 bg-muted flex items-center justify-center">
                                 <FallbackImage
                                     src={post.author?.image}
                                     alt={post.author?.name || "Author"}
                                     fill
-                                    sizes="44px"
+                                    sizes="40px"
                                     className="object-cover"
                                     fallback={
                                         <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">
@@ -184,13 +211,18 @@ export default async function PostPage({ params }: PostPageProps) {
                                     }
                                 />
                             </div>
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">{post.author?.name || "Anonymous"}</p>
+                                <p className="text-xs text-muted-foreground">Author</p>
+                            </div>
                         </div>
+
                         <div className="text-xs font-medium text-muted-foreground flex flex-wrap items-center gap-2 tabular-nums">
-                            <span className="hidden md:inline-block w-6 h-px bg-border" aria-hidden="true" />
-                            {formatDate(post.publishedAt || post.createdAt)}
+                            <span>{formatDate(post.publishedAt || post.createdAt)}</span>
                             <span aria-hidden="true">·</span>
                             <span>{post.readingTime || 5} min read</span>
-                            <span className="ml-2 inline-flex items-center gap-1.5">
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-1.5">
                                 <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 {post.views} views
                             </span>
