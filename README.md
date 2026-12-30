@@ -125,7 +125,7 @@ The MongoDB database is managed by **Prisma** using native `ObjectId` relations.
 
 ### 2. Installation
 ```bash
-git clone https://github.com/Harsh-GitHup/Blog-Platform.git
+git clone https://github.com/Harsh-GitHup/blog-platform.git
 cd Blog-Platform
 npm install
 ```
@@ -187,7 +187,7 @@ Blogify is highly optimized for deployment to [Vercel](https://vercel.com).
 
 ## 👨‍💻 Author
 
-Built with ♥ by **[Harsh Kesharwani](https://harshportfolio-beta.vercel.app/)**
+Built with ♥ by **[Harsh Kesharwani](https://harshkesharwani.vercel.app)**
 
 - **GitHub:** [@Harsh-GitHup](https://github.com/Harsh-GitHup)
 - **LinkedIn:** [Harsh Kesharwani](https://www.linkedin.com/in/harshkesharwani/)

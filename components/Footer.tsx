@@ -59,7 +59,7 @@ export default function Footer() {
                     <p>
                         Built by{" "}
                         <Link
-                            href="https://harshportfolio-beta.vercel.app/"
+                            href="https://harshkesharwani.vercel.app/"
                             className="font-medium text-foreground hover:text-primary transition-colors"
                             target="_blank"
                             rel="noopener noreferrer"
